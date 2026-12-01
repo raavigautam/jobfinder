@@ -41,6 +41,8 @@ export default defineRailway(() => {
     env: {
       DATABASE_URL,
       AUTH_TRUST_HOST: "true",
+      // Public origin; without it Auth.js sees the container's localhost:8080.
+      AUTH_URL: "https://web-production-0360dbc7.up.railway.app",
       PORT: "8080", // the generated domain targets 8080
       AUTH_SECRET: preserve(),
       AUTH_GOOGLE_ID: preserve(),

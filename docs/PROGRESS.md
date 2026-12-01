@@ -4,22 +4,38 @@ Claude Code updates this file at the end of every task.
 
 ## Current milestone
 
-M0 — Skeleton and deploy (see docs/BRD.md §9). Code complete; waiting on the first Railway deploy
-(docs/DEPLOY.md) to confirm the phone sign-in and "Add to Home Screen" acceptance check.
+M1 — Profile + Evaluator + manual add (see docs/BRD.md §9). M0 is done.
 
 ## Status
 
-| Milestone                                | Status                               | Notes                                                                  |
-| ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| M0 Skeleton + deploy                     | Code complete; awaiting deploy check | lint, typecheck and tests pass locally; deploy steps in docs/DEPLOY.md |
-| M1 Profile + Evaluator + manual add      | Not started                          |                                                                        |
-| M2 Discovery + digest + tracker          | Not started                          |                                                                        |
-| M3 Tailoring, outreach, prep             | Not started                          |                                                                        |
-| M4 Gmail alerts, search queries, metrics | Not started                          |                                                                        |
+| Milestone                                | Status            | Notes                                               |
+| ---------------------------------------- | ----------------- | --------------------------------------------------- |
+| M0 Skeleton + deploy                     | Done (2026-12-01) | Live on Railway; phone sign-in and install verified |
+| M1 Profile + Evaluator + manual add      | Not started       |                                                     |
+| M2 Discovery + digest + tracker          | Not started       |                                                     |
+| M3 Tailoring, outreach, prep             | Not started       |                                                     |
+| M4 Gmail alerts, search queries, metrics | Not started       |                                                     |
 
 ## Log
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
+
+- 2026-12-01 — **M0 done.**
+  - Android phone: signed in with Google, installed via Chrome "Install and create shortcut", and
+    the app opens standalone with the five tabs.
+  - All M0 acceptance criteria are met.
+  - **Next:** M1, starting with a plan for approval per CLAUDE.md.
+
+- 2026-12-01 — **Deployed and verified on Railway.**
+  - The secrets and Google OAuth client are set. `web` is live at
+    `https://web-production-0360dbc7.up.railway.app`.
+  - `/api/health` returns `{"ok":true,"db":true}`, and Google sign-in on desktop lands on Inbox.
+  - Two fixes were needed:
+    - Restored `DATABASE_URL`, `AUTH_TRUST_HOST` and `PORT` after Railway's Raw Editor replaced
+      the variable list.
+    - Added `AUTH_URL` (Auth.js saw the internal `localhost:8080`, which caused
+      `redirect_uri_mismatch`).
+  - **Remaining for M0:** phone sign-in and Add to Home Screen.
 
 - 2026-12-01 — **Railway project `jobpilot` created** via the Railway connector.
   - Services: Postgres, web, worker, cron-discover, cron-digest, all in us-west2.

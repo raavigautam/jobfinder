@@ -9,7 +9,8 @@ The Railway project **`jobpilot`** already exists, with everything in steps 1–
 - **Web domain:** `web-production-0360dbc7.up.railway.app` (port 8080).
 - **Variables already set:**
   - every service: `DATABASE_URL=${{Postgres.DATABASE_URL}}`
-  - `web` only: `AUTH_TRUST_HOST=true` and `PORT=8080`
+  - `web` only: `AUTH_TRUST_HOST=true`, `PORT=8080` and
+    `AUTH_URL=https://web-production-0360dbc7.up.railway.app`
 
 **What's left for you:** steps 4, 5 and 6 (secrets, the Google OAuth client and the `web`
 variables), then step 8. Use `<domain>` = `web-production-0360dbc7.up.railway.app`.
@@ -93,7 +94,10 @@ You need two long random strings. The easiest way on a phone is your password ma
 
 ## 6. Set the variables
 
-Open **web → Variables** and use **Raw Editor** (paste all at once), filling in your values:
+Open **web → Variables** and use **Raw Editor** (paste all at once), filling in your values.
+
+> **Warning:** saving the Raw Editor replaces the service's whole variable list. Keep every
+> existing line and add yours below them, or use **+ New Variable** for each one.
 
 ```
 DATABASE_URL=${{Postgres.DATABASE_URL}}
@@ -103,7 +107,13 @@ AUTH_GOOGLE_SECRET=<client secret from step 5>
 ALLOWED_EMAIL=<your Gmail address>
 SHARE_TOKEN=<from step 4>
 AUTH_TRUST_HOST=true
+AUTH_URL=https://<domain>
+PORT=8080
 ```
+
+`AUTH_URL` must be the public URL. Without it, Auth.js sees the container's internal
+`localhost:8080`, so Google returns `redirect_uri_mismatch` and the browser is sent to
+`localhost`.
 
 `ANTHROPIC_API_KEY` (M1) and `RESEND_API_KEY` (M2) are not needed yet.
 
@@ -177,14 +187,15 @@ The token in the header is the only credential this Shortcut needs. If you ever 
 
 ## Troubleshooting
 
-| Symptom                                           | Fix                                                                                                              |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Google says `redirect_uri_mismatch`               | The redirect URI in step 5 must be exactly `https://<domain>/api/auth/callback/google`, with no trailing slash.  |
-| "That Google account isn't allowed"               | `ALLOWED_EMAIL` doesn't match the account you picked. Also make sure that account is a **Test user** (step 5.4). |
-| "Sign-in is misconfigured"                        | `AUTH_SECRET`, `AUTH_GOOGLE_ID` or `AUTH_GOOGLE_SECRET` is missing on `web`.                                     |
-| Deploy fails in pre-deploy                        | Read the pre-deploy logs. `DATABASE_URL is not set` or `ALLOWED_EMAIL is not set` means a variable is missing.   |
-| Health check fails / deploy never goes live       | Check that the domain's port matches the port in the web logs (`- Local: http://localhost:XXXX`).                |
-| No "Add to Home Screen" install prompt on Android | Load the site once over `https://` while signed in, then use the ⋮ menu.                                         |
+| Symptom                                                      | Fix                                                                                                              |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Sign-in lands on `localhost:8080/signin?error=Configuration` | `AUTH_URL` is missing on `web`; set it to `https://<domain>`.                                                    |
+| Google says `redirect_uri_mismatch`                          | The redirect URI in step 5 must be exactly `https://<domain>/api/auth/callback/google`, with no trailing slash.  |
+| "That Google account isn't allowed"                          | `ALLOWED_EMAIL` doesn't match the account you picked. Also make sure that account is a **Test user** (step 5.4). |
+| "Sign-in is misconfigured"                                   | `AUTH_SECRET`, `AUTH_GOOGLE_ID` or `AUTH_GOOGLE_SECRET` is missing on `web`.                                     |
+| Deploy fails in pre-deploy                                   | Read the pre-deploy logs. `DATABASE_URL is not set` or `ALLOWED_EMAIL is not set` means a variable is missing.   |
+| Health check fails / deploy never goes live                  | Check that the domain's port matches the port in the web logs (`- Local: http://localhost:XXXX`).                |
+| No "Add to Home Screen" install prompt on Android            | Load the site once over `https://` while signed in, then use the ⋮ menu.                                         |
 
 ## Config as code (optional, for later)
 
