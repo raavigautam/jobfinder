@@ -155,7 +155,7 @@ The profile is the "Claude Project" from the post: one structured, versioned doc
 
 - **Sections:** summary; work history by role with outcomes and metrics; skills (tool, domain, leadership); 10–20 STAR stories tagged by competency; target role tracks with level and pay floor; location rules; must-haves; deal-breakers ("what I don't want"); companies to prioritise or avoid; visa/relocation constraints if any; writing-voice notes.
 - **Builder flow (P0):** upload CV (PDF/DOCX) and optionally a LinkedIn profile PDF export → agent drafts the profile → asks 10–15 follow-up questions to fill gaps (metrics, STAR details, deal-breakers) → you approve each section.
-- **Storage:** markdown body + JSON fields; every save creates a new version; each evaluation records the profile version it used.
+- **Storage:** markdown body + JSON fields; every save creates a new version; each evaluation records the profile version it used. Builder output is saved as a `draft` version; approving every section makes it `approved`, and the latest approved version is the active profile. Every citable item has a stable ID (`role_01`, `role_01_o1`, `skill_01`, `star_01`, `must_01`, `deal_01`). The original CV file is stored in Postgres (`cv_versions.file_data`).
 - **Base CV(s):** store one master CV and optional per-track variants (AI PM, Growth, Launch/TPM).
 
 ### 5.2 Discovery agent and Query Builder
@@ -167,7 +167,7 @@ Discovery runs daily at about 6:00 am PT and finds postings from four sources, t
 | Company ATS feeds (P0) | Watchlist of companies with their ATS and board slug. Greenhouse: `GET boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true`. Lever: `GET api.lever.co/v0/postings/{slug}?mode=json`. Ashby: `GET api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true` | Public, keyless, read-only JSON; best freshness. Workday and Google Careers have no public feed → cover with search queries |
 | Manual add (P0) | Paste a URL or JD text, or Share from phone via PWA share target | Fetch page server-side; fall back to pasted text if blocked |
 | Gmail job alerts (P1) | Gmail API, read-only scope, label filter (e.g. `JobAlerts`) for LinkedIn/Indeed/Google alert emails; extract role links and titles | You set up the alerts in those sites; JobPilot never logs into them |
-| Web search queries (P1) | Query Builder generates operator queries; a search API runs them daily for the last 24–72 hours | Use Claude's web search tool or a search API (Brave / SerpAPI) — pick in build |
+| Web search queries (P1 → moved to M1) | Query Builder generates operator queries; Claude's web search tool runs them daily for the last 24–72 hours | Decided: Claude's web search tool (`web_search_20260209`) with `allowed_domains` limited to ATS and careers sites; LinkedIn, Indeed and Glassdoor are never included |
 
 **Unlimited company coverage.** The watchlist has no size limit. A **Company Finder** step grows it automatically: any company seen in a Gmail alert, a search result or a manual add is checked for a Greenhouse, Lever or Ashby board and added if found. Seed it with 100+ companies across the three tracks (AI labs, big tech, AI hardware, e-commerce and marketplace companies), and review new additions weekly.
 
@@ -305,6 +305,7 @@ Service settings are kept as code in `.railway/railway.ts` (Railway Infrastructu
 | `reminders` | id, application\_id, kind, due\_at, done |
 | `agent_runs` | id, agent, input\_ref, model, prompt\_version, tokens\_in, tokens\_out, cost\_usd, latency\_ms, status, error |
 | `digests` | id, date, html, sent\_at |
+| `settings` | user\_id (PK), json: models per agent, rubric weights, thresholds, gates, daily cost cap, prices, search config — added 2026-12-01 |
 
 Every table also carries `user_id`, so adding more users later needs no migration of existing data. All tables also have `created_at`; mutable ones have `updated_at`.
 
@@ -322,14 +323,18 @@ Every agent is a TypeScript module that calls the Claude API with a cached profi
 | Outreach | `claude-sonnet-5-5` | none | `OutreachDraft[]` | API route, on demand |
 | Interview Prep | `claude-opus-5-5` | web search, `get_star_stories` | `PrepPack` | Queue job on stage change |
 | Digest | `claude-haiku-5-5` | none | `Digest` | Cron after evaluation |
-| Profile Builder | `claude-opus-5-5` | `save_profile_draft` | `ProfileDraft` | Chat-style API route |
+| Profile Builder | `claude-opus-5-5` | none (structured output) | `ProfileDraft` | Queue job (`profile.build`) on upload or revision |
 
 Model names are settings, not code constants, so you can swap tiers as costs and quality change.
+
+**As built (2026-12-01):** every agent runs in the `worker` service; `web` only enqueues jobs and shows their status, so slow calls survive a locked phone or a web redeploy.
 
 ### Shared conventions
 
 - **Profile as cached prefix.** System prompt = agent instructions + the full profile markdown, marked for prompt caching so repeated evaluations reuse it cheaply.
-- **Structured output.** Each agent defines one tool (e.g. `submit_evaluation`) whose input schema is the output schema; the call forces that tool; the response is validated with Zod and retried once on failure.
+- **Structured output.** Each agent's output schema is a Zod schema passed as a structured-output format (`output_config.format`), so the API guarantees JSON in that shape; the response is validated again with Zod and retried once on failure. (Originally: a forced `submit_*` tool. Current Sonnet and Opus models reject forced `tool_choice`, so structured outputs replace it.)
+- **Refusal fallback.** Sonnet and Opus calls send the server-side refusal fallback (`fallbacks: "default"`); a declined request is logged as a failed run, never silently dropped.
+- **Cost cap.** Before every call the runtime checks today's spend in `agent_runs` against `settings.costCapUsdPerDay` and refuses once it is reached.
 - **Grounding rule.** Any claim about you must cite a profile item ID (role, STAR story, skill); uncited claims are flagged "unsupported".
 - **Versioning.** Store prompt version, model, profile version, tokens and cost on every agent run.
 - **Batching (optional).** The daily evaluation run can use the Message Batches API for lower cost, since results are not needed until the digest.
@@ -435,13 +440,13 @@ Build in four milestones of about one weekend each; M1 alone already replaces th
 
 1. **M0 — Skeleton and deploy (day 1).** Next.js app, Postgres, Drizzle schema, Auth.js single-user login, PWA manifest, deployed to Railway with a domain.
    - Done when: you can log in from your phone and "Add to Home Screen".
-2. **M1 — Profile + Evaluator + manual add (weekend 1).** Profile Builder from CV upload, profile editor with versions, paste/share a JD, parse, evaluate, role card UI.
-   - Done when: a pasted JD returns a verdict card in < 40 s, and 10 hand-picked JDs get verdicts you agree with at least 8 times.
-3. **M2 — Discovery + digest + tracker (weekend 2).** Company watchlist with Greenhouse/Lever/Ashby fetchers, de-dupe, pre-filter, worker queue, cron services, email digest, tracker stages and reminders.
+2. **M1 — Profile + Evaluator + manual add + discovery (weekend 1).** Profile Builder from CV upload, profile editor with versions, paste/share a JD, parse, evaluate, role card UI. **Moved in (2026-12-01):** Greenhouse/Lever/Ashby fetchers for a starter watchlist, Claude web-search queries, de-dupe and pre-filter, and the daily `cron-discover` run. Delivered as three PRs: M1a settings + profile, M1b evaluate, M1c discover.
+   - Done when: a pasted JD returns a verdict card in < 40 s, and 10 hand-picked JDs get verdicts you agree with at least 8 times; plus a fetch + search run produces evaluated roles, re-running adds no duplicates, and the first scheduled run exits 0.
+3. **M2 — Digest + tracker (weekend 2).** Company Finder that grows the watchlist automatically, email digest, tracker stages and reminders. (Fetchers, de-dupe, pre-filter, worker queue and the discover cron moved to M1.)
    - Done when: two consecutive mornings deliver a digest with no duplicates, and stage changes persist.
 4. **M3 — Tailoring, outreach, prep (weekend 3).** Tailoring plan, outreach drafts, interview prep packs, feedback loop from overrides.
    - Done when: each output cites profile evidence IDs and has no unsupported claims in a 5-role spot check.
-5. **M4 — Gmail alerts, search queries, metrics (weekend 4).** Gmail read-only ingestion, Query Builder page and daily search runs, metrics page with funnel chart, cost view.
+5. **M4 — Gmail alerts, Query Builder, metrics (weekend 4).** Gmail read-only ingestion, Query Builder page (daily search runs moved to M1), metrics page with funnel chart, cost view.
    - Done when: alert-email roles and search-found roles appear in the digest alongside ATS roles.
 
 ### Repository structure

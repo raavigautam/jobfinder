@@ -24,13 +24,13 @@ material for a build-in-public write-up.
 
 ## 1. Status at a glance
 
-| Milestone (BRD §9)                       | Status                | Verified by                                                              |
-| ---------------------------------------- | --------------------- | ------------------------------------------------------------------------ |
-| M0 Skeleton and deploy                   | **Done** (2026-12-01) | CI green; `/api/health` → `db: true`; Google sign-in and Android install |
-| M1 Profile + Evaluator + manual add      | Next                  | Planned: evaluator eval set (§4.2)                                       |
-| M2 Discovery + digest + tracker          | Not started           | Planned: 2 mornings with no duplicates                                   |
-| M3 Tailoring, outreach, prep             | Not started           | Planned: 5-role evidence-ID spot check                                   |
-| M4 Gmail alerts, search queries, metrics | Not started           | Planned: alert and search roles appear in the digest                     |
+| Milestone (BRD §9)                              | Status                                          | Verified by                                                              |
+| ----------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------ |
+| M0 Skeleton and deploy                          | **Done** (2026-12-01)                           | CI green; `/api/health` → `db: true`; Google sign-in and Android install |
+| M1 Profile + Evaluator + manual add + discovery | **In progress**: M1a (settings + profile) built | M1a: end-to-end browser test locally; M1b: eval set (§4.2)               |
+| M2 Discovery + digest + tracker                 | Not started                                     | Planned: 2 mornings with no duplicates                                   |
+| M3 Tailoring, outreach, prep                    | Not started                                     | Planned: 5-role evidence-ID spot check                                   |
+| M4 Gmail alerts, search queries, metrics        | Not started                                     | Planned: alert and search roles appear in the digest                     |
 
 **Live:** `https://web-production-0360dbc7.up.railway.app`. It's installed as a PWA on Android.
 
@@ -49,40 +49,44 @@ flowchart LR
 
   subgraph Railway["Railway project: jobpilot (us-west2)"]
     WEB["web<br/>Next.js 16 · Auth.js<br/>pre-deploy: migrate + seed"]
-    WK["worker<br/>pg-boss consumer"]
+    WK["worker<br/>pg-boss consumer<br/>runs every agent"]
     CD["cron-discover<br/>0 14 * * * UTC"]
     CG["cron-digest<br/>0 15 * * * UTC"]
-    PG[("Postgres<br/>16 tables + pg-boss schema")]
+    PG[("Postgres<br/>17 tables + pg-boss schema")]
   end
 
   G["Google OAuth"]
+  C["Claude API"]
 
   PWA -- "HTTPS" --> WEB
   SC -- "POST /api/share-target" --> WEB
   WEB <-- "sign-in" --> G
   WEB --> PG
   WK --> PG
+  WEB -- "enqueue profile.build" --> PG
+  WK -- "agents" --> C
   CD -. "enqueue (M2)" .-> PG
   CG -. "enqueue (M2)" .-> PG
 ```
 
-Dotted arrows are stubs in M0. From M2 the crons only enqueue work and the worker does it, as in
-BRD §6–§7.
+Dotted arrows are still stubs. In M1c the discover cron starts enqueuing work for the worker,
+as in BRD §6–§7. Since M1a, **every agent runs in the worker**: `web` only enqueues a pg-boss job
+and polls its state.
 
 ### 2.2 Components
 
-| Component             | As built (M0)                                                                                                                | BRD reference |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `apps/web`            | Next.js 16 App Router; mobile-first shell with 5 tabs; `/api/health`, `/api/share-target`, `/api/auth/*`                     | §6, §9        |
-| Auth                  | Auth.js v5, Google provider, JWT sessions, allow-list of one email checked at sign-in **and** on every request in `proxy.ts` | §8            |
-| PWA                   | `manifest.webmanifest` (standalone, icons, `share_target`), `sw.js` (offline page only), iOS meta tags                       | §6            |
-| `packages/db`         | Drizzle schema, committed SQL migrations, `migrate` and `seed` scripts, PGlite test helper                                   | §6            |
-| `packages/core`       | Env validation (Zod), allow-list and token checks, URL canonicalisation, `saveSharedJob`                                     | §5.2, §9      |
-| `packages/agents`     | Folder stubs for the 7 agents                                                                                                | §7            |
-| `packages/sources`    | Stub Greenhouse / Lever / Ashby / Gmail / search / manual sources sharing one `Source` interface                             | §5.2          |
-| `workers/queue.ts`    | Starts pg-boss, logs `worker ready`, shuts down gracefully on SIGTERM                                                        | §7            |
-| `jobs/*.ts`           | Cron stubs that log and exit 0                                                                                               | §7            |
-| `.railway/railway.ts` | Railway Infrastructure as Code for all 5 services, with secrets marked `preserve()`                                          | §6            |
+| Component             | As built (M0)                                                                                                                                                                                                                                             | BRD reference |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `apps/web`            | Next.js 16 App Router; mobile-first shell with 5 tabs; `/api/health`, `/api/share-target`, `/api/auth/*`                                                                                                                                                  | §6, §9        |
+| Auth                  | Auth.js v5, Google provider, JWT sessions, allow-list of one email checked at sign-in **and** on every request in `proxy.ts`                                                                                                                              | §8            |
+| PWA                   | `manifest.webmanifest` (standalone, icons, `share_target`), `sw.js` (offline page only), iOS meta tags                                                                                                                                                    | §6            |
+| `packages/db`         | Drizzle schema, committed SQL migrations, `migrate` and `seed` scripts, PGlite test helper                                                                                                                                                                | §6            |
+| `packages/core`       | Env validation (Zod), allow-list and token checks, URL canonicalisation, `saveSharedJob`                                                                                                                                                                  | §5.2, §9      |
+| `packages/agents`     | `src/runtime.ts` (shared runner: settings-driven model and effort, structured output, Zod validation with one retry, refusal fallback, daily cost cap, `agent_runs` logging); `profile-builder/` (prompt, schema, run, queue job). Other agents are stubs | §7            |
+| `packages/sources`    | Stub Greenhouse / Lever / Ashby / Gmail / search / manual sources sharing one `Source` interface                                                                                                                                                          | §5.2          |
+| `workers/queue.ts`    | Creates the queues and runs `profile.build` jobs; logs `worker ready`; shuts down gracefully on SIGTERM                                                                                                                                                   | §7            |
+| `jobs/*.ts`           | Cron stubs that log and exit 0                                                                                                                                                                                                                            | §7            |
+| `.railway/railway.ts` | Railway Infrastructure as Code for all 5 services, with secrets marked `preserve()`                                                                                                                                                                       | §6            |
 
 ### 2.3 Key request flows
 
@@ -99,6 +103,18 @@ BRD §6–§7.
      (`user_id`, `canonical_url`).
   3. Android gets a 303 redirect to `/jobs?shared=…`; the Shortcut gets JSON 201 (new) or 200
      (duplicate).
+- **Build the profile (M1a).**
+  1. The Profile tab uploads a CV (plus an optional LinkedIn PDF) to `/api/profile/cv`.
+  2. Text is extracted (unpdf for PDF, mammoth for DOCX); the file and text go into
+     `cv_versions`.
+  3. A `profile.build` job is enqueued, and the page polls the job state, auto-refreshing every
+     5 s.
+  4. The worker runs the Profile Builder (Opus 5.5, structured output) and saves the result as a
+     **draft** version with questions.
+  5. You tick each section, answer questions or correct sections, and **Update draft**, which
+     queues a revision based on that draft.
+  6. **Approve** needs every section ticked. It marks the version approved, which makes it the
+     active profile, and mirrors STAR stories into `star_stories`.
 - **Deploy.**
   1. A push to `main` triggers Railway to build `web` (Railpack).
   2. Pre-deploy runs `db:migrate && db:seed`, which is idempotent and fails loudly.
@@ -120,17 +136,26 @@ foreign key. The deviations, all logged in DECISIONS.md:
   - `status` is free text for now.
 - **`digests`:** unique on (`user_id`, `date`), so the digest cron is idempotent.
 - **Timestamps:** `created_at` on every table and `updated_at` on tables that change.
+- **Added in migration 0001 (M1):**
+  - a `settings` table (one JSON row per user, Zod defaults);
+  - `profile_versions.status` and `approved_at`;
+  - CV file bytes in `cv_versions`;
+  - the M1b/M1c columns on `jobs`, `companies`, `evaluations` and `agent_runs`.
 
 ### 2.5 Where the build differs from the BRD
 
-| BRD said                                  | We did                              | Why                                                          |
-| ----------------------------------------- | ----------------------------------- | ------------------------------------------------------------ |
-| "Railway config-as-code" (`railway.json`) | `.railway/railway.ts` (Railway IaC) | Railway deprecated `railway.json`; new services can't use it |
-| Route list without `prep`                 | Added `/prep`                       | The §6 tab bar includes Prep                                 |
-| "Three services: web, worker, two crons"  | Four app services plus Postgres     | Matches the §6 table                                         |
-| `middleware.ts` (implied)                 | `proxy.ts`                          | Next.js 16 renamed it                                        |
-| No `users` table                          | Added `users`                       | `user_id` needs a referent                                   |
-| Settings for weights, models and caps     | Deferred to M1 (`settings` table)   | Nothing reads them until the evaluator exists                |
+| BRD said                                  | We did                                      | Why                                                          |
+| ----------------------------------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| "Railway config-as-code" (`railway.json`) | `.railway/railway.ts` (Railway IaC)         | Railway deprecated `railway.json`; new services can't use it |
+| Route list without `prep`                 | Added `/prep`                               | The §6 tab bar includes Prep                                 |
+| "Three services: web, worker, two crons"  | Four app services plus Postgres             | Matches the §6 table                                         |
+| `middleware.ts` (implied)                 | `proxy.ts`                                  | Next.js 16 renamed it                                        |
+| No `users` table                          | Added `users`                               | `user_id` needs a referent                                   |
+| Settings for weights, models and caps     | `settings` table (M1a)                      | CLAUDE.md requires settings, not constants                   |
+| Forced `submit_*` tool for agent output   | Structured outputs (`output_config.format`) | Current Sonnet and Opus models reject forced `tool_choice`   |
+| Profile Builder as a chat-style API route | Queue job run by the worker                 | Opus calls take minutes; jobs survive a locked phone         |
+| Discovery in M2, search in M4             | Both moved into M1 (M1c)                    | Your request: pull jobs automatically, sooner                |
+| Search API to be chosen                   | Claude web search tool                      | No extra provider; domain allow-list                         |
 
 ---
 
@@ -153,19 +178,26 @@ foreign key. The deviations, all logged in DECISIONS.md:
 
 ### 4.1 What runs today
 
-**Automated checks.** CI runs lint, typecheck and test on every push and PR. The 38 tests:
+**Automated checks.** CI runs lint, typecheck and test on every push and PR. There are 66
+tests. The model is always a fake client in tests, so CI never calls or pays for the API.
 
-| Area             | File                                | Tests | What it proves                                                                                                                           |
-| ---------------- | ----------------------------------- | ----: | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Database         | `packages/db/src/db.test.ts`        |     6 | Migrations create every §6 table plus `users`; all have non-null `user_id`; seed is idempotent; health ping handles a down or hanging DB |
-| Share-target API | `apps/web/lib/share-target.test.ts` |     8 | 401 without auth; wrong or unset token rejected; Android 303; iOS 201/200; empty share 400                                               |
-| Share saving     | `packages/core/src/share.test.ts`   |     5 | Saves URL or text with status `new`; idempotent on canonical URL; empty share rejected                                                   |
-| URLs             | `packages/core/src/url.test.ts`     |     5 | Canonicalisation (tracking params, `www.`, fragment) and extracting a URL from shared text                                               |
-| Auth helpers     | `packages/core/src/auth.test.ts`    |     4 | Allow-list fails closed; token comparison is constant-time and exact                                                                     |
-| Env              | `packages/core/src/env.test.ts`     |     2 | Every bad or missing variable is named                                                                                                   |
-| PWA and routes   | `apps/web/pwa.test.ts`              |     5 | Manifest is installable and has a share target; the proxy matcher protects pages and APIs and leaves health, auth and assets public      |
-| Crons            | `jobs/jobs.test.ts`                 |     2 | Both stubs log and exit 0                                                                                                                |
-| Infrastructure   | `.railway/compile.test.ts`          |     1 | The IaC file defines the 5 services with the right schedules and web settings                                                            |
+| Area             | File                                        | Tests | What it proves                                                                                                                                                     |
+| ---------------- | ------------------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database         | `packages/db/src/db.test.ts`                |     6 | Migrations create every §6 table plus `users`; all have non-null `user_id`; seed is idempotent; health ping handles a down or hanging DB                           |
+| Share-target API | `apps/web/lib/share-target.test.ts`         |     8 | 401 without auth; wrong or unset token rejected; Android 303; iOS 201/200; empty share 400                                                                         |
+| Share saving     | `packages/core/src/share.test.ts`           |     5 | Saves URL or text with status `new`; idempotent on canonical URL; empty share rejected                                                                             |
+| URLs             | `packages/core/src/url.test.ts`             |     5 | Canonicalisation (tracking params, `www.`, fragment) and extracting a URL from shared text                                                                         |
+| Auth helpers     | `packages/core/src/auth.test.ts`            |     4 | Allow-list fails closed; token comparison is constant-time and exact                                                                                               |
+| Env              | `packages/core/src/env.test.ts`             |     2 | Every bad or missing variable is named                                                                                                                             |
+| PWA and routes   | `apps/web/pwa.test.ts`                      |     5 | Manifest is installable and has a share target; the proxy matcher protects pages and APIs and leaves health, auth and assets public                                |
+| Crons            | `jobs/jobs.test.ts`                         |     2 | Both stubs log and exit 0                                                                                                                                          |
+| Infrastructure   | `.railway/compile.test.ts`                  |     1 | The IaC file defines the 5 services with the right schedules and web settings                                                                                      |
+| Settings         | `packages/core/src/settings.test.ts`        |     6 | BRD defaults; stored overrides; bad values rejected; cost maths from the price table; save/load                                                                    |
+| CV extraction    | `packages/core/src/cv.test.ts`              |     4 | Real PDF and DOCX files are read; wrong type, empty or scanned files are rejected with a clear message                                                             |
+| Profile          | `packages/core/src/profile.test.ts`         |     3 | Schema; every citable ID collected; duplicate IDs found; deterministic markdown with `[id]` tags                                                                   |
+| Profile store    | `packages/core/src/profile-store.test.ts`   |     4 | Versions numbered; no active profile until approved; approval needs every section; STAR stories mirrored, idempotently                                             |
+| Agent runtime    | `packages/agents/src/runtime.test.ts`       |     6 | Model from settings; tokens, cost and prompt version logged; one retry on bad output; refusal surfaced; cost cap blocks the call; no fallback params sent to Haiku |
+| Profile Builder  | `packages/agents/profile-builder/*.test.ts` |     5 | Uses the Opus model from settings; rejects duplicate IDs; revisions send the previous draft, answers and corrections; the queue job saves v1, then v2 based on v1  |
 
 **Deploy smoke checks.** These are run by hand or through the Railway connector after any deploy
 or infrastructure change:
@@ -200,6 +232,35 @@ labelled fixture.
 
 Newest first. Each entry covers what we set out to do, what happened, how we adapted, and the
 takeaways.
+
+### 2026-12-01: M1 plan approved, M1a (settings + profile) built
+
+**Goal:** start M1 with what everything else depends on: settings, and an approved, versioned
+profile with citable IDs.
+
+**What happened and how we adapted:**
+
+1. **The plan changed scope at your request.** You asked why jobs couldn't be pulled
+   automatically, and whether Claude itself could run the daily search. Discovery (ATS fetchers
+   and the daily cron) and Claude web search moved into M1, so M1 now ships as three PRs.
+2. **Prices and parameters came from the live docs.** Claude's web search costs $10 per 1,000
+   searches, plus result tokens. It filters by `allowed_domains` but has no recency parameter.
+   Both facts shaped the M1c design, and both are recorded in the plan and in settings.
+3. **The BRD's "forced tool call" no longer works** on current Sonnet and Opus models, which
+   reject forced `tool_choice`. Structured outputs give the same schema guarantee, and the BRD §7
+   text is updated.
+4. **Agents moved to the worker.** An Opus profile draft can take minutes. Running it inside a web
+   request would fail whenever the phone locks, so web now enqueues a job and polls it.
+5. **Tested end to end locally**, at 375 px against real Postgres, the real worker and a real
+   Claude API call made with a deliberately invalid key. The run went upload → extract → queue →
+   worker → API (401) → a friendly error in the UI. Review, partial approval (refused), revision
+   (queued with answers) and full approval were tested with a seeded draft.
+6. **Two UI fixes came out of that test.** A raw API error overflowed the 375 px screen, so it is
+   now a plain-language message with details collapsed. The sticky action bar took too much
+   space, so its buttons sit side by side.
+
+**Result:** M1a is code-complete with 66 tests passing. It goes live once `ANTHROPIC_API_KEY` is
+set on the worker.
 
 ### 2026-12-01: deploy to Railway, first sign-in, installed on phone
 
@@ -298,11 +359,18 @@ Short takeaways, each linked to the journal entry it came from.
 10. **Use one cloud project per app**, so the consent screens, credentials and quotas stay
     separate. _(12-01)_
 11. **An AI agent can run a deploy end to end without ever seeing a secret.** _(12-01)_
-12. **A PWA was enough of an app for one user**: no store, no review, one codebase. _(12-01)_
-13. **Plan first.** Ambiguities are cheapest to fix before any code exists. _(11-30)_
-14. **Re-run the check after every fix**, and confirm you're testing the build you think you
+12. **Put slow model calls behind a queue from day one.** A phone UI can't hold a multi-minute
+    request open. _(12-01, M1a)_
+13. **Re-check model API assumptions against current docs before writing code.** Forced tool
+    choice, thinking controls and server-tool prices had all changed since the spec. _(12-01,
+    M1a)_
+14. **Test the error path in the real UI, not only in unit tests.** The first real failure
+    overflowed the phone screen. _(12-01, M1a)_
+15. **A PWA was enough of an app for one user**: no store, no review, one codebase. _(12-01)_
+16. **Plan first.** Ambiguities are cheapest to fix before any code exists. _(11-30)_
+17. **Re-run the check after every fix**, and confirm you're testing the build you think you
     are. _(11-30)_
-15. **In-process Postgres (PGlite) makes migration tests free in CI.** _(11-30)_
+18. **In-process Postgres (PGlite) makes migration tests free in CI.** _(11-30)_
 
 ---
 

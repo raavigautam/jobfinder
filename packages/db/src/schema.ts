@@ -7,6 +7,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -50,6 +51,15 @@ export const reminderKindEnum = pgEnum("reminder_kind", [
   "other",
 ]);
 export const agentRunStatusEnum = pgEnum("agent_run_status", ["running", "succeeded", "failed"]);
+export const profileStatusEnum = pgEnum("profile_status", ["draft", "approved"]);
+/** BRD §5.3 role tracks. */
+export const trackEnum = pgEnum("track", ["ai_pm", "growth_ecom", "launch_tpm"]);
+export const confidenceEnum = pgEnum("confidence", ["high", "medium", "low"]);
+
+/** Raw file bytes (CVs). Single user, small files: stored in Postgres (DECISIONS 2026-12-01). */
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => "bytea",
+});
 
 // ---------------------------------------------------------------------------
 // Shared column helpers
@@ -87,6 +97,9 @@ export const profileVersions = pgTable(
     markdown: text("markdown").notNull(),
     /** tracks, floors, deal-breakers, location rules … */
     json: jsonb("json").notNull().default({}),
+    /** Drafts come from the Profile Builder; the latest approved version is the active profile. */
+    status: profileStatusEnum("status").notNull().default("draft"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("profile_versions_user_version_uq").on(t.userId, t.version)],
@@ -120,6 +133,9 @@ export const cvVersions = pgTable(
     userId: userId(),
     track: text("track"),
     fileUrl: text("file_url"),
+    fileName: text("file_name"),
+    mimeType: text("mime_type"),
+    fileData: bytea("file_data"),
     text: text("text"),
     isMaster: boolean("is_master").notNull().default(false),
     createdAt: createdAt(),
@@ -135,8 +151,11 @@ export const companies = pgTable(
     name: text("name").notNull(),
     ats: atsEnum("ats").notNull().default("other"),
     boardSlug: text("board_slug"),
+    careersUrl: text("careers_url"),
     priority: integer("priority").notNull().default(0),
     avoid: boolean("avoid").notNull().default(false),
+    /** At most one fetch per board per day (BRD §8). */
+    lastFetchedAt: timestamp("last_fetched_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("companies_user_name_uq").on(t.userId, t.name)],
@@ -165,6 +184,8 @@ export const jobs = pgTable(
     id: id(),
     userId: userId(),
     companyId: uuid("company_id").references(() => companies.id, { onDelete: "set null" }),
+    /** Company as named by the source, before (or without) a `companies` row. */
+    companyName: text("company_name"),
     // Nullable so a shared bare URL can be saved before it is parsed (M1).
     title: text("title"),
     location: text("location"),
@@ -176,8 +197,15 @@ export const jobs = pgTable(
     applyUrl: text("apply_url"),
     canonicalUrl: text("canonical_url"),
     dedupeHash: text("dedupe_hash"),
-    /** Pipeline status of the posting itself (not the tracker stage). M0 writes "new". */
+    /** The source's own job ID (e.g. Greenhouse job id). */
+    sourceRef: text("source_ref"),
+    /** ParsedJob from the parser agent. */
+    parsedJson: jsonb("parsed_json"),
+    /** Posting status: new → parsed → evaluated | filtered | error (not the tracker stage). */
     status: text("status").notNull().default("new"),
+    /** Why the rule pre-filter dropped it, when status = filtered. */
+    filterReason: text("filter_reason"),
+    evaluatedAt: timestamp("evaluated_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -214,7 +242,14 @@ export const evaluations = pgTable(
       .references(() => jobs.id, { onDelete: "cascade" }),
     profileVersion: integer("profile_version").notNull(),
     verdict: verdictEnum("verdict").notNull(),
+    /** Final score computed server-side from dimension scores and weights (BRD §7). */
     fitScore: integer("fit_score").notNull(),
+    confidence: confidenceEnum("confidence"),
+    track: trackEnum("track"),
+    hardGatesHit: text("hard_gates_hit")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     dimensionScores: jsonb("dimension_scores").notNull(),
     outputJson: jsonb("output_json").notNull(),
     model: text("model").notNull(),
@@ -324,6 +359,8 @@ export const agentRuns = pgTable(
     promptVersion: text("prompt_version"),
     tokensIn: integer("tokens_in"),
     tokensOut: integer("tokens_out"),
+    cacheReadTokens: integer("cache_read_tokens"),
+    searchCount: integer("search_count"),
     costUsd: numeric("cost_usd", { precision: 12, scale: 6 }),
     latencyMs: integer("latency_ms"),
     status: agentRunStatusEnum("status").notNull().default("running"),
@@ -346,3 +383,12 @@ export const digests = pgTable(
   // One digest per user per day keeps the digest cron idempotent.
   (t) => [uniqueIndex("digests_user_date_uq").on(t.userId, t.date)],
 );
+
+/** Not in BRD §6: models, rubric weights, thresholds, gates, caps (CLAUDE.md: settings, not constants). */
+export const settings = pgTable("settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  json: jsonb("json").notNull().default({}),
+  updatedAt: updatedAt(),
+});

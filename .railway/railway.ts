@@ -74,7 +74,7 @@ export default defineRailway(() => {
     build: { builder: "RAILPACK", buildCommand: NO_BUILD },
     start: "pnpm job:discover",
     deploy: { cronSchedule: "0 14 * * *", restartPolicyType: "NEVER" }, // 06:00 PST
-    env: { DATABASE_URL, ALLOWED_EMAIL: preserve() },
+    env: { DATABASE_URL, ALLOWED_EMAIL: preserve(), ANTHROPIC_API_KEY: preserve() },
   });
 
   const cronDigest = service("cron-digest", {

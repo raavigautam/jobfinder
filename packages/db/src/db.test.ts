@@ -21,6 +21,7 @@ const BRD_TABLES = [
   "reminders",
   "agent_runs",
   "digests",
+  "settings",
 ];
 
 let db: Db;

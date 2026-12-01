@@ -3,11 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/sample-profile.ts"
   },
   "dependencies": {
     "@jobpilot/db": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "mammoth": "^1.13.0",
+    "unpdf": "^2.2.3"
   }
 }

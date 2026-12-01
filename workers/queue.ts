@@ -1,16 +1,36 @@
 /**
- * pg-boss worker (Railway service: `worker`). M0: start the queue, log
- * "worker ready" and stay alive. Agent job handlers arrive in M1/M2.
+ * pg-boss worker (Railway service: `worker`). Every agent runs here, so slow
+ * model calls survive a closed phone or a web redeploy; web only enqueues.
  */
 import { PgBoss } from "pg-boss";
+import { handleProfileBuild } from "@jobpilot/agents/profile-builder/job";
+import { QUEUES } from "@jobpilot/core";
+import { createDb } from "@jobpilot/db";
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
 
+  const { db, close } = createDb(connectionString, { max: 5 });
   const boss = new PgBoss({ connectionString, application_name: "jobpilot-worker" });
   boss.on("error", (err) => console.error("[worker] pg-boss error", err));
   await boss.start();
+
+  for (const name of Object.values(QUEUES)) await boss.createQueue(name);
+
+  await boss.work(QUEUES.profileBuild, async ([job]) => {
+    if (!job) return;
+    console.log(`[worker] ${QUEUES.profileBuild} ${job.id} started`);
+    try {
+      const res = await handleProfileBuild(db, job.data);
+      console.log(`[worker] ${QUEUES.profileBuild} ${job.id} saved draft v${res.version}`);
+      return res;
+    } catch (err) {
+      console.error(`[worker] ${QUEUES.profileBuild} ${job.id} failed`, err);
+      throw err;
+    }
+  });
+
   console.log("worker ready");
 
   let stopping = false;
@@ -19,6 +39,7 @@ async function main() {
     stopping = true;
     console.log(`[worker] ${signal} received, stopping`);
     await boss.stop({ graceful: true, timeout: 20_000 });
+    await close();
     process.exit(0);
   };
   process.on("SIGTERM", () => void shutdown("SIGTERM"));

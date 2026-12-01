@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source; Next compiles them.
   transpilePackages: ["@jobpilot/core", "@jobpilot/db"],
+  // Node-only libraries with native/worker files: load at runtime instead of bundling.
+  serverExternalPackages: ["pg-boss", "pg", "unpdf", "mammoth"],
   poweredByHeader: false,
   async headers() {
     return [
