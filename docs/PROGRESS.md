@@ -4,8 +4,7 @@ Claude Code updates this file at the end of every task.
 
 ## Current milestone
 
-M0 — Skeleton and deploy (see docs/BRD.md §9). Code complete; waiting on the first Railway deploy
-(docs/DEPLOY.md) to confirm the phone sign-in and "Add to Home Screen" acceptance check.
+M1 — Profile + Evaluator + manual add (see docs/BRD.md §9). M0 is done.
 
 ## Status
 
@@ -20,6 +19,12 @@ M0 — Skeleton and deploy (see docs/BRD.md §9). Code complete; waiting on the 
 ## Log
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
+
+- 2026-12-01 — **M0 done.**
+  - Android phone: signed in with Google, installed via Chrome "Install and create shortcut", and
+    the app opens standalone with the five tabs.
+  - All M0 acceptance criteria are met.
+  - **Next:** M1, starting with a plan for approval per CLAUDE.md.
 
 - 2026-12-01 — **Deployed and verified on Railway.**
   - The secrets and Google OAuth client are set. `web` is live at
