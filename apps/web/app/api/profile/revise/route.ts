@@ -30,14 +30,12 @@ export async function POST(req: Request) {
   if (![...answers.map((a) => a.answer), ...corrections.map((c) => c.text)].some((t) => t.trim())) {
     return backTo("/profile", { error: "Add at least one answer or correction first" });
   }
-  if (!base.data.source.cv_version_id) {
-    return backTo("/profile", { error: "This draft has no CV attached; upload one again" });
-  }
 
   const job: ProfileBuildJob = {
     userId,
     cvVersionId: base.data.source.cv_version_id,
     linkedinVersionId: base.data.source.linkedin_version_id,
+    linkedinImageIds: base.data.source.linkedin_image_ids,
     baseVersionId: base.id,
     answers,
     corrections,

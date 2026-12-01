@@ -233,6 +233,35 @@ labelled fixture.
 Newest first. Each entry covers what we set out to do, what happened, how we adapted, and the
 takeaways.
 
+### 2026-12-01: LinkedIn screenshots as a profile source
+
+**Goal:** you suggested a LinkedIn URL or screenshots as profile sources, since the LinkedIn app
+has no PDF export on phones.
+
+**Decision:**
+
+- **URL: no.** The app fetching a LinkedIn page would be scraping, which is a CLAUDE.md guardrail,
+  and LinkedIn blocks it anyway.
+- **Screenshots: yes.** They are your own data, uploaded by you, the same as a CV. Claude reads
+  them as images.
+
+**What we built:**
+
+- Up to 10 screenshots per upload. The type is checked by magic bytes and each file is capped at
+  5 MB, the API's image limit.
+- Screenshots are stored with the CV, sent to the Profile Builder as image blocks ahead of the
+  text, and carried into revisions.
+- A profile can now start from any mix of CV, LinkedIn PDF and screenshots.
+- The prompt says to record only text it can actually read, to ask when something is cut off,
+  and to prefer the CV when the two disagree.
+
+**You also asked:** does the size limit break job descriptions? No. The limit applies to the
+output schema, not to input text. Even so, the runtime now catches the "grammar too large" error
+and retries in `json_prompt` mode automatically, so no agent can fail this way again.
+
+**Tested:** 78 tests pass. In the browser at 375 px, a screenshots-only upload was stored and
+queued, and the worker sent it on to the API.
+
 ### 2026-12-01: first live profile build failed — schema too large
 
 **Goal:** build your real profile on the live app.

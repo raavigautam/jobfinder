@@ -6,5 +6,6 @@ export * from "./share";
 export * from "./settings";
 export * from "./profile";
 export * from "./cv";
+export * from "./images";
 export * from "./profile-store";
 export * from "./queue";

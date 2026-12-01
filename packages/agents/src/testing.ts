@@ -1,7 +1,15 @@
 import type { ModelClient } from "./runtime";
 
 /** Fake SDK client returning canned messages in order; records requests. */
-export function fakeClient(replies: Array<{ text: string; stop?: string; category?: string }>) {
+export function fakeClient(
+  replies: Array<{
+    text: string;
+    stop?: string;
+    category?: string;
+    /** Throw this instead of replying (e.g. an API 400). */
+    error?: { status: number; message: string };
+  }>,
+) {
   const requests: unknown[] = [];
   const client: ModelClient = {
     beta: {
@@ -10,6 +18,7 @@ export function fakeClient(replies: Array<{ text: string; stop?: string; categor
           requests.push(params);
           const r = replies.shift();
           if (!r) throw new Error("no more fake replies");
+          if (r.error) throw Object.assign(new Error(r.error.message), { status: r.error.status });
           return {
             finalMessage: async () =>
               ({

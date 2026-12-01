@@ -154,7 +154,7 @@ JobPilot has seven agents plus a profile store; each agent is a focused Claude c
 The profile is the "Claude Project" from the post: one structured, versioned document every agent reads.
 
 - **Sections:** summary; work history by role with outcomes and metrics; skills (tool, domain, leadership); 10–20 STAR stories tagged by competency; target role tracks with level and pay floor; location rules; must-haves; deal-breakers ("what I don't want"); companies to prioritise or avoid; visa/relocation constraints if any; writing-voice notes.
-- **Builder flow (P0):** upload CV (PDF/DOCX) and optionally a LinkedIn profile PDF export → agent drafts the profile → asks 10–15 follow-up questions to fill gaps (metrics, STAR details, deal-breakers) → you approve each section.
+- **Builder flow (P0):** upload CV (PDF/DOCX) and/or a LinkedIn profile PDF export and/or up to 10 screenshots of your own LinkedIn profile (added 2026-12-01; a LinkedIn URL is never fetched) → agent drafts the profile → asks 10–15 follow-up questions to fill gaps (metrics, STAR details, deal-breakers) → you approve each section.
 - **Storage:** markdown body + JSON fields; every save creates a new version; each evaluation records the profile version it used. Builder output is saved as a `draft` version; approving every section makes it `approved`, and the latest approved version is the active profile. Every citable item has a stable ID (`role_01`, `role_01_o1`, `skill_01`, `star_01`, `must_01`, `deal_01`). The original CV file is stored in Postgres (`cv_versions.file_data`).
 - **Base CV(s):** store one master CV and optional per-track variants (AI PM, Growth, Launch/TPM).
 

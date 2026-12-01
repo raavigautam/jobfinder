@@ -20,6 +20,12 @@ M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a (
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-01 — **LinkedIn screenshots as a profile source** (up to 10 images), and any mix of CV,
+  LinkedIn PDF and screenshots can start a profile.
+  - The runtime now falls back to `json_prompt` automatically on "grammar too large".
+  - 78 tests pass.
+  - **Next:** build your real profile, then M1b.
+
 - 2026-12-01 — **Fix: first live profile build failed (schema too large for structured outputs).**
   - The runtime gained a `json_prompt` output mode, which the Profile Builder now uses.
   - Tests added for both modes and for the retry that carries the validation errors.

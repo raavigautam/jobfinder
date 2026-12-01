@@ -10,7 +10,9 @@ import {
   listVersions,
   ProfileStoreError,
   saveCv,
+  getScreenshots,
   saveDraftVersion,
+  saveScreenshots,
 } from "./profile-store";
 import { sampleProfile } from "./testing/sample-profile";
 
@@ -36,6 +38,19 @@ describe("profile store", () => {
       text: "cv text",
     });
     expect(await getCvText(db, userId, id)).toBe("cv text");
+  });
+
+  it("stores screenshots and returns them in the requested order as base64", async () => {
+    const ids = await saveScreenshots(db, userId, [
+      { name: "a.png", bytes: new Uint8Array([1]), mimeType: "image/png" },
+      { name: "b.jpg", bytes: new Uint8Array([2]), mimeType: "image/jpeg" },
+    ]);
+    const shots = await getScreenshots(db, userId, [ids[1]!, ids[0]!]);
+    expect(shots).toEqual([
+      { mimeType: "image/jpeg", base64: "Ag==" },
+      { mimeType: "image/png", base64: "AQ==" },
+    ]);
+    expect(await getScreenshots(db, userId, [])).toEqual([]);
   });
 
   it("numbers drafts and has no active profile until one is approved", async () => {

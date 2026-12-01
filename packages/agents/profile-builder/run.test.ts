@@ -4,7 +4,7 @@ import { sampleProfile } from "@jobpilot/core/testing";
 import { ensureUser, type Db } from "@jobpilot/db";
 import { createTestDb } from "@jobpilot/db/testing";
 import { fakeClient } from "../src/testing";
-import { buildProfileDraft, buildUserMessage, PROMPT_VERSION } from "./run";
+import { buildProfileDraft, buildUserContent, buildUserMessage, PROMPT_VERSION } from "./run";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -47,6 +47,26 @@ describe("profile builder", () => {
     await expect(buildProfileDraft({ db, userId, settings, cvText: "CV", client })).rejects.toThrow(
       "duplicate item IDs",
     );
+  });
+
+  it("sends screenshots as image blocks before the text, and works without a CV", () => {
+    const content = buildUserContent({
+      db,
+      userId,
+      settings,
+      cvText: null,
+      screenshots: [
+        { mimeType: "image/png", base64: "AAAA" },
+        { mimeType: "image/jpeg", base64: "BBBB" },
+      ],
+    });
+    expect(content.map((b) => b.type)).toEqual(["image", "image", "text"]);
+    expect(content[0]).toMatchObject({
+      source: { type: "base64", media_type: "image/png", data: "AAAA" },
+    });
+    const text = (content[2] as { text: string }).text;
+    expect(text).toContain("2 images above are screenshots");
+    expect(text).not.toContain("<cv>");
   });
 
   it("sends the previous draft, non-empty answers and corrections when revising", () => {
