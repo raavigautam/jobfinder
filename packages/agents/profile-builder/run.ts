@@ -68,6 +68,10 @@ export async function buildProfileDraft(
     system: [{ type: "text", text: PROMPT }],
     messages: [{ role: "user", content: buildUserMessage(input) }],
     schema: profileDraftSchema,
+    // The full profile schema is too large for the API's structured-output
+    // grammar ("compiled grammar is too large"), so it goes in the prompt and
+    // our Zod validation enforces it.
+    outputMode: "json_prompt",
     maxTokens: 64000,
     client: input.client,
   });

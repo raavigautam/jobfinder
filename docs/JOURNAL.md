@@ -233,6 +233,27 @@ labelled fixture.
 Newest first. Each entry covers what we set out to do, what happened, how we adapted, and the
 takeaways.
 
+### 2026-12-01: first live profile build failed — schema too large
+
+**Goal:** build your real profile on the live app.
+
+**What happened:** the upload and the queue worked, but the Claude API rejected the request in
+about a second with 400 _"The compiled grammar is too large"_. Structured outputs compile the
+output schema into a grammar, and the full career profile (11 nested sections) is over the limit.
+The automatic retry failed the same way. No tokens were generated, so the failed attempts cost
+nothing, and the uploaded CV stayed saved.
+
+**Why the tests missed it:** the tests use a fake model client, which can't enforce limits that
+exist only on the API side.
+
+**How we adapted:**
+
+- The runtime gained a `json_prompt` mode for large schemas. The JSON Schema (about 1.3k tokens)
+  goes in the system prompt, Zod validates the reply, and a bad reply is retried once with the
+  exact validation errors.
+- Small schemas, such as the evaluator in M1b, keep the strict `structured` mode.
+- New tests cover both modes and the retry that carries the errors.
+
 ### 2026-12-01: M1 plan approved, M1a (settings + profile) built
 
 **Goal:** start M1 with what everything else depends on: settings, and an approved, versioned
@@ -371,6 +392,7 @@ Short takeaways, each linked to the journal entry it came from.
 17. **Re-run the check after every fix**, and confirm you're testing the build you think you
     are. _(11-30)_
 18. **In-process Postgres (PGlite) makes migration tests free in CI.** _(11-30)_
+19. **Fakes can't catch provider limits.** Unit tests with a fake client passed, but the real API rejected the schema's size. Make the first real call early and cheap, and keep a fallback path. _(12-01, M1a)_
 
 ---
 

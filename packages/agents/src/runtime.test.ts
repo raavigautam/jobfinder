@@ -4,7 +4,7 @@ import { z } from "zod";
 import { parseSettings } from "@jobpilot/core";
 import { agentRuns, ensureUser, type Db } from "@jobpilot/db";
 import { createTestDb } from "@jobpilot/db/testing";
-import { AgentOutputError, CostCapError, runAgent, type ModelClient } from "./runtime";
+import { AgentOutputError, CostCapError, extractJson, runAgent, type ModelClient } from "./runtime";
 import { fakeClient } from "./testing";
 
 const schema = z.object({ answer: z.string() });
@@ -52,9 +52,35 @@ describe("runAgent", () => {
     expect(req.thinking).toEqual({ type: "adaptive" });
   });
 
-  it("retries once on invalid output, then succeeds", async () => {
-    const { client } = fakeClient([{ text: "not json" }, { text: '{"answer":"ok"}' }]);
+  it("retries once on invalid output, telling the model exactly what was wrong", async () => {
+    const { client, requests } = fakeClient([
+      { text: '{"answer":5}' },
+      { text: '{"answer":"ok"}' },
+    ]);
     expect((await runAgent(base(client))).output.answer).toBe("ok");
+    const retry = requests[1] as { messages: { role: string; content: string }[] };
+    expect(retry.messages.map((m) => m.role)).toEqual(["user", "assistant", "user"]);
+    expect(retry.messages[1]?.content).toBe('{"answer":5}');
+    expect(retry.messages[2]?.content).toContain("answer");
+    expect(retry.messages[2]?.content).toContain("failed validation");
+  });
+
+  it("structured mode sends the schema as output_config.format", async () => {
+    const { client, requests } = fakeClient([{ text: '{"answer":"x"}' }]);
+    await runAgent(base(client));
+    const req = requests[0] as { output_config: { format?: unknown; effort: string } };
+    expect(req.output_config.format).toBeDefined();
+    expect(req.output_config.effort).toBe("medium");
+  });
+
+  it("json_prompt mode puts the JSON Schema in the system prompt instead", async () => {
+    const { client, requests } = fakeClient([{ text: '```json\n{"answer":"fenced"}\n```' }]);
+    const res = await runAgent({ ...base(client), outputMode: "json_prompt" });
+    expect(res.output.answer).toBe("fenced");
+    const req = requests[0] as { output_config: { format?: unknown }; system: { text: string }[] };
+    expect(req.output_config.format).toBeUndefined();
+    expect(req.system.at(-1)?.text).toContain('"answer"');
+    expect(req.system.at(-1)?.text).toContain("JSON Schema");
   });
 
   it("fails after two invalid outputs and records the error", async () => {
@@ -81,5 +107,17 @@ describe("runAgent", () => {
     const { client, requests } = fakeClient([{ text: '{"answer":"x"}' }]);
     await runAgent({ ...base(client), agentKey: "parser" });
     expect((requests[0] as Record<string, unknown>).fallbacks).toBeUndefined();
+  });
+});
+
+describe("extractJson", () => {
+  it("accepts bare JSON, fenced JSON and JSON wrapped in stray prose", () => {
+    expect(extractJson('{"a":1}')).toEqual({ a: 1 });
+    expect(extractJson('```json\n{"a":1}\n```')).toEqual({ a: 1 });
+    expect(extractJson('Here it is: {"a":{"b":2}} done')).toEqual({ a: { b: 2 } });
+  });
+
+  it("throws when there is no JSON object", () => {
+    expect(() => extractJson("no json here")).toThrow();
   });
 });

@@ -32,6 +32,10 @@ describe("profile builder", () => {
     expect(req.model).toBe("claude-opus-5-5");
     expect(req.system[0]?.text).toContain("Never invent anything");
     expect(PROMPT_VERSION).toMatch(/^profile-builder@[0-9a-f]{8}$/);
+    // The profile schema is too large for structured outputs, so it travels in the prompt.
+    const full = requests[0] as { output_config: { format?: unknown }; system: { text: string }[] };
+    expect(full.output_config.format).toBeUndefined();
+    expect(full.system.at(-1)?.text).toContain("star_stories");
   });
 
   it("rejects a draft with duplicate item IDs", async () => {
