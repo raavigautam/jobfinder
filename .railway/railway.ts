@@ -21,11 +21,15 @@ const BRANCH = "main";
 // Workers and crons run TypeScript through tsx, so they need no build step.
 const NO_BUILD = "echo 'no build step: runs with tsx'";
 
+// Close to Seattle; Postgres and every service share one region.
+const REGIONS = { "us-west2": 1 };
+
 export default defineRailway(() => {
-  const db = postgres("Postgres"); // same name the dashboard gives a new Postgres
+  const db = postgres("Postgres", { region: "us-west2" }); // dashboard default name
   const DATABASE_URL = db.env.DATABASE_URL; // private-network URL
 
   const web = service("web", {
+    regions: REGIONS,
     source: github(REPO, { branch: BRANCH }),
     build: { builder: "RAILPACK", buildCommand: "pnpm --filter web build" },
     start: "pnpm --filter web start",
@@ -37,6 +41,7 @@ export default defineRailway(() => {
     env: {
       DATABASE_URL,
       AUTH_TRUST_HOST: "true",
+      PORT: "8080", // the generated domain targets 8080
       AUTH_SECRET: preserve(),
       AUTH_GOOGLE_ID: preserve(),
       AUTH_GOOGLE_SECRET: preserve(),
@@ -47,6 +52,7 @@ export default defineRailway(() => {
   });
 
   const worker = service("worker", {
+    regions: REGIONS,
     source: github(REPO, { branch: BRANCH }),
     build: { builder: "RAILPACK", buildCommand: NO_BUILD },
     start: "pnpm worker",
@@ -61,6 +67,7 @@ export default defineRailway(() => {
 
   // Cron services: Railway starts them on schedule (UTC); they must exit.
   const cronDiscover = service("cron-discover", {
+    regions: REGIONS,
     source: github(REPO, { branch: BRANCH }),
     build: { builder: "RAILPACK", buildCommand: NO_BUILD },
     start: "pnpm job:discover",
@@ -69,6 +76,7 @@ export default defineRailway(() => {
   });
 
   const cronDigest = service("cron-digest", {
+    regions: REGIONS,
     source: github(REPO, { branch: BRANCH }),
     build: { builder: "RAILPACK", buildCommand: NO_BUILD },
     start: "pnpm job:digest",

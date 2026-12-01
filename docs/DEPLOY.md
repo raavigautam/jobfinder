@@ -1,5 +1,23 @@
 # Deploying JobPilot (M0)
 
+## Current state (set up by Claude on 2026-12-01)
+
+The Railway project **`jobpilot`** already exists, with everything in steps 1–3 and 7 done:
+
+- **Services:** `Postgres`, `web`, `worker`, `cron-discover` (`0 14 * * *`) and `cron-digest`
+  (`0 15 * * *`), all in region `us-west2` and configured as in the tables below.
+- **Web domain:** `web-production-0360dbc7.up.railway.app` (port 8080).
+- **Variables already set:**
+  - every service: `DATABASE_URL=${{Postgres.DATABASE_URL}}`
+  - `web` only: `AUTH_TRUST_HOST=true` and `PORT=8080`
+
+**What's left for you:** steps 4, 5 and 6 (secrets, the Google OAuth client and the `web`
+variables), then step 8. Use `<domain>` = `web-production-0360dbc7.up.railway.app`.
+
+The rest of this guide is kept as a reference for rebuilding the project from scratch.
+
+---
+
 Every step below works from a phone browser. Plan on about 30 minutes. You'll go back and forth
 between three sites: **GitHub** (merge the PR), **Railway** (hosting) and **Google Cloud** (sign-in).
 
