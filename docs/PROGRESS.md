@@ -1,0 +1,61 @@
+# Progress
+
+Claude Code updates this file at the end of every task.
+
+## Current milestone
+
+M0 — Skeleton and deploy (see docs/BRD.md §9). Code complete; waiting on the first Railway deploy
+(docs/DEPLOY.md) to confirm the phone sign-in and "Add to Home Screen" acceptance check.
+
+## Status
+
+| Milestone                                | Status                               | Notes                                                                  |
+| ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
+| M0 Skeleton + deploy                     | Code complete; awaiting deploy check | lint, typecheck and tests pass locally; deploy steps in docs/DEPLOY.md |
+| M1 Profile + Evaluator + manual add      | Not started                          |                                                                        |
+| M2 Discovery + digest + tracker          | Not started                          |                                                                        |
+| M3 Tailoring, outreach, prep             | Not started                          |                                                                        |
+| M4 Gmail alerts, search queries, metrics | Not started                          |                                                                        |
+
+## Log
+
+<!-- Newest first: YYYY-MM-DD — what changed — what's next -->
+
+- 2026-12-01 — **Railway project `jobpilot` created** via the Railway connector.
+  - Services: Postgres, web, worker, cron-discover, cron-digest, all in us-west2.
+  - Web domain: `web-production-0360dbc7.up.railway.app`.
+  - Verified from the PR branch:
+    - web builds, and `db:migrate` applied the schema to Railway Postgres
+    - the worker logs `worker ready`
+    - a manual run of cron-digest logged its stub line
+  - The web deploy then stops at `db:seed` (`ALLOWED_EMAIL is not set`), as expected until the
+    secrets are added.
+  - All services now follow `main`, so merging the M0 PR deploys.
+  - **Next:** merge the PR, then do DEPLOY.md steps 4–6 and 8 (secrets, Google OAuth client, web
+    variables, phone check).
+
+- 2026-11-30 — **M0 built.**
+  - pnpm monorepo (`apps/web`, `packages/{agents,sources,db,core}`, `workers/`, `jobs/`, `evals/`),
+    TypeScript strict, ESLint + Prettier, Vitest, GitHub Actions CI (lint + typecheck + test).
+  - Next.js 16 app with a mobile-first shell and bottom tabs (Inbox · Jobs · Tracker · Prep ·
+    Profile, all placeholders; Jobs lists the last 20 saved jobs). Checked at 375px with no
+    horizontal scroll.
+  - Auth.js Google sign-in limited to `ALLOWED_EMAIL`; `proxy.ts` protects everything except
+    `/api/health`, `/signin`, `/api/auth/*` and PWA assets.
+  - PWA: manifest (standalone, icons, share_target → `/api/share-target`), service worker with an
+    offline page, iOS home-screen metadata.
+  - `/api/share-target` accepts a session or the `x-share-token` header and saves the URL/text as a
+    `jobs` row with status `new` (idempotent on canonical URL) plus a `job_sources` row.
+  - `/api/health` → `{ ok, db }`.
+  - Drizzle schema for every BRD §6 table plus `users`, with the first migration committed;
+    `db:migrate` and `db:seed` scripts.
+  - pg-boss worker stub ("worker ready"); `cron-discover` and `cron-digest` stubs that log and
+    exit 0.
+  - Railway IaC in `.railway/railway.ts`, `.env.example`, `docs/DEPLOY.md`.
+  - Tests (38) cover migrations against PGlite, the allow-list, share-target auth and idempotency,
+    URL canonicalisation, the env schema, the manifest, the proxy matcher, the cron stubs and the
+    Railway config. Also checked by hand against a local Postgres: build, migrate, seed, worker,
+    crons, sign-in redirects and the share flows.
+  - **Next:** follow docs/DEPLOY.md and confirm `/api/health` shows `db: true`, phone sign-in and
+    Add to Home Screen. Then M1: Profile Builder, evaluator agent, manual add → verdict card, and
+    the `settings` table for weights, thresholds, models and cost caps.

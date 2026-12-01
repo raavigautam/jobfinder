@@ -275,6 +275,8 @@ The crons only enqueue work; the worker does every scheduled agent call and send
 
 Railway cron schedules are in UTC and can drift by a few minutes, which is fine for a morning digest.
 
+Service settings are kept as code in `.railway/railway.ts` (Railway Infrastructure as Code, applied with `railway config apply`). Railway's older `railway.json` Config as Code is deprecated and cannot be used for new services (decision 2026-11-30). The `web` pre-deploy command is `pnpm db:migrate && pnpm db:seed`; the health check is `/api/health`.
+
 ### Phone access (PWA)
 
 - Responsive, mobile-first UI; bottom tab bar: **Inbox · Jobs · Tracker · Prep · Profile**
@@ -287,23 +289,24 @@ Railway cron schedules are in UTC and can drift by a few minutes, which is fine 
 
 | Table | Key fields |
 | --- | --- |
+| `users` | id, email (unique), created\_at — the row every `user_id` references; created by `db:seed` from `ALLOWED_EMAIL` |
 | `profile_versions` | id, version, markdown, json (tracks, floors, deal-breakers), created\_at |
 | `star_stories` | id, title, situation, task, action, result, metrics, competencies\[\] |
 | `cv_versions` | id, track, file\_url, text, is\_master |
 | `companies` | id, name, ats (greenhouse/lever/ashby/other), board\_slug, priority, avoid |
 | `saved_queries` | id, query\_text, tracks\[\], recency\_days, active |
-| `jobs` | id, company\_id, title, location, remote, posted\_at, comp\_min, comp\_max, jd\_text, apply\_url, canonical\_url, dedupe\_hash, status |
-| `job_sources` | job\_id, source (ats/gmail/search/manual), raw\_payload, fetched\_at |
+| `jobs` | id, company\_id, title, location, remote, posted\_at, comp\_min, comp\_max, jd\_text, apply\_url, canonical\_url, dedupe\_hash, status (title/company\_id/jd\_text nullable until parsed; unique per user on canonical\_url) |
+| `job_sources` | id, job\_id, source (ats/gmail/search/manual), raw\_payload, fetched\_at |
 | `evaluations` | id, job\_id, profile\_version, verdict, fit\_score, dimension\_scores, output\_json, model, prompt\_version |
-| `overrides` | evaluation\_id, your\_verdict, reason, created\_at |
-| `applications` | id, job\_id, stage, applied\_at, cv\_version\_id, referral\_contact, next\_step, next\_step\_at, notes |
+| `overrides` | id, evaluation\_id, your\_verdict, reason, created\_at |
+| `applications` | id, job\_id, stage, applied\_at, cv\_version\_id, referral\_contact, recruiter, next\_step, next\_step\_at, notes |
 | `interviews` | id, application\_id, round\_type, scheduled\_at, debrief |
 | `artifacts` | id, application\_id, kind (tailoring/outreach/prep), output\_json, created\_at |
 | `reminders` | id, application\_id, kind, due\_at, done |
-| `agent_runs` | id, agent, input\_ref, tokens\_in, tokens\_out, cost\_usd, latency\_ms, status, error |
+| `agent_runs` | id, agent, input\_ref, model, prompt\_version, tokens\_in, tokens\_out, cost\_usd, latency\_ms, status, error |
 | `digests` | id, date, html, sent\_at |
 
-Every table also carries `user_id`, so adding more users later needs no migration of existing data.
+Every table also carries `user_id`, so adding more users later needs no migration of existing data. All tables also have `created_at`; mutable ones have `updated_at`.
 
 ## 7. Agent design: models, prompts, schemas, orchestration
 
@@ -447,9 +450,12 @@ Build in four milestones of about one weekend each; M1 alone already replaces th
 jobpilot/
   CLAUDE.md                  # this BRD's key rules for Claude Code
   docs/BRD.md                # export of this document
+  docs/PROGRESS.md, DECISIONS.md, DEPLOY.md
+  .railway/railway.ts        # Railway Infrastructure as Code (all five services)
   apps/web/                  # Next.js (App Router), UI + API routes
-    app/(app)/inbox|jobs|tracker|profile|queries|settings
-    app/api/jobs|evaluate|tailor|outreach|prep|share-target
+    app/(app)/inbox|jobs|tracker|prep|profile|queries|settings
+    app/api/health|auth|jobs|evaluate|tailor|outreach|prep|share-target
+    proxy.ts                 # auth gate for every page/API route (Next 16 "proxy")
     public/manifest.webmanifest, sw.js
   packages/agents/           # one folder per agent: prompt.md, schema.ts, run.ts
     parser/ evaluator/ tailoring/ outreach/ prep/ digest/ profile-builder/
@@ -473,7 +479,7 @@ Read docs/BRD.md. Scaffold the monorepo in section 9 using Next.js (App Router,
 TypeScript), Drizzle + Postgres, Auth.js with Google sign-in limited to
 ALLOWED_EMAIL, and a PWA manifest + service worker with a share_target that posts
 to /api/share-target. Create the tables in section 6. Add a Railway config for
-three services: web, worker, and two cron jobs. Do not build agents yet.
+four services (web, worker, two cron jobs) plus Postgres. Do not build agents yet.
 ```
 
 **Prompt 2 — evaluator (M1):**
