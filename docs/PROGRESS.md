@@ -20,6 +20,11 @@ M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a (
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-01 — **Fix: first live profile build failed (schema too large for structured outputs).**
+  - The runtime gained a `json_prompt` output mode, which the Profile Builder now uses.
+  - Tests added for both modes and for the retry that carries the validation errors.
+  - **Next:** re-upload your CV on the live app.
+
 - 2026-12-01 — **M1a built: settings + profile.**
   - Migration 0001 adds the `settings` table, profile draft/approved status and CV file storage,
     plus the columns M1b and M1c need.

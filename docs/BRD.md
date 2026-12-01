@@ -332,7 +332,7 @@ Model names are settings, not code constants, so you can swap tiers as costs and
 ### Shared conventions
 
 - **Profile as cached prefix.** System prompt = agent instructions + the full profile markdown, marked for prompt caching so repeated evaluations reuse it cheaply.
-- **Structured output.** Each agent's output schema is a Zod schema passed as a structured-output format (`output_config.format`), so the API guarantees JSON in that shape; the response is validated again with Zod and retried once on failure. (Originally: a forced `submit_*` tool. Current Sonnet and Opus models reject forced `tool_choice`, so structured outputs replace it.)
+- **Structured output.** Each agent's output schema is a Zod schema passed as a structured-output format (`output_config.format`), so the API guarantees JSON in that shape; the response is validated again with Zod and retried once on failure. (Originally: a forced `submit_*` tool. Current Sonnet and Opus models reject forced `tool_choice`, so structured outputs replace it.) Schemas too large for the structured-output grammar (the full profile) use `json_prompt` mode instead: the JSON Schema goes in the system prompt, Zod validates, and a failed reply is retried once with the exact validation errors.
 - **Refusal fallback.** Sonnet and Opus calls send the server-side refusal fallback (`fallbacks: "default"`); a declined request is logged as a failed run, never silently dropped.
 - **Cost cap.** Before every call the runtime checks today's spend in `agent_runs` against `settings.costCapUsdPerDay` and refuses once it is reached.
 - **Grounding rule.** Any claim about you must cite a profile item ID (role, STAR story, skill); uncited claims are flagged "unsupported".

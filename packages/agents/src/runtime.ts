@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { and, eq, gte, sql } from "drizzle-orm";
-import type { z } from "zod";
+import { z } from "zod";
 import { costUsd, type AgentKey, type Settings } from "@jobpilot/core";
 import { agentRuns, type Db } from "@jobpilot/db";
 
@@ -54,6 +54,13 @@ export interface RunAgentOptions<S extends z.ZodType> {
   system: Anthropic.Beta.BetaTextBlockParam[];
   messages: Anthropic.Beta.BetaMessageParam[];
   schema: S;
+  /**
+   * "structured" (default): the API enforces the schema (structured outputs).
+   * "json_prompt": the JSON Schema goes in the system prompt and only our Zod
+   * validation enforces it. For schemas too large for the API's grammar
+   * compiler ("The compiled grammar is too large"), e.g. the full profile.
+   */
+  outputMode?: "structured" | "json_prompt";
   maxTokens?: number;
   client?: ModelClient;
 }
@@ -79,6 +86,35 @@ export async function spentTodayUsd(db: Db, userId: string, now = new Date()): P
 function fallbackParams(model: string): Partial<Anthropic.Beta.MessageCreateParamsStreaming> {
   if (model.startsWith("claude-haiku")) return {};
   return { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
+}
+
+/** System block telling the model the exact JSON shape (json_prompt mode). */
+export function jsonFormatInstruction(schema: z.ZodType): Anthropic.Beta.BetaTextBlockParam {
+  return {
+    type: "text",
+    text: [
+      "## Output format",
+      "Reply with one JSON object and nothing else: no prose before or after it, no code fences.",
+      "It must validate against this JSON Schema. Every property is required; use null where the schema allows it instead of leaving a property out.",
+      JSON.stringify(z.toJSONSchema(schema)),
+    ].join("\n"),
+  };
+}
+
+/** Pulls the JSON object out of a reply, tolerating code fences or stray prose. */
+export function extractJson(text: string): unknown {
+  const t = text
+    .trim()
+    .replace(/^```(?:json)?\s*/i, "")
+    .replace(/\s*```$/, "");
+  try {
+    return JSON.parse(t);
+  } catch {
+    const start = t.indexOf("{");
+    const end = t.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(t.slice(start, end + 1));
+    throw new Error("no JSON object found");
+  }
 }
 
 function textOf(message: Anthropic.Beta.BetaMessage): string {
@@ -115,6 +151,13 @@ export async function runAgent<S extends z.ZodType>(
   const totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
   let servedModel = model;
 
+  const mode = opts.outputMode ?? "structured";
+  const system =
+    mode === "json_prompt" ? [...opts.system, jsonFormatInstruction(opts.schema)] : opts.system;
+  const outputConfig =
+    mode === "json_prompt" ? { effort } : { effort, format: betaZodOutputFormat(opts.schema) };
+  const messages = [...opts.messages];
+
   try {
     let lastError = "";
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -122,10 +165,10 @@ export async function runAgent<S extends z.ZodType>(
         .stream({
           model,
           max_tokens: opts.maxTokens ?? 32000,
-          system: opts.system,
-          messages: opts.messages,
+          system,
+          messages,
           thinking: { type: "adaptive" },
-          output_config: { effort, format: betaZodOutputFormat(opts.schema) },
+          output_config: outputConfig,
           ...fallbackParams(model),
         } as Anthropic.Beta.MessageCreateParamsStreaming)
         .finalMessage();
@@ -148,19 +191,34 @@ export async function runAgent<S extends z.ZodType>(
         continue;
       }
 
+      const text = textOf(message);
+      // On a bad reply, retry with the model's own output and exactly what was wrong.
+      const retryWith = (problem: string) => {
+        lastError = problem;
+        messages.push(
+          { role: "assistant", content: text || "(empty reply)" },
+          {
+            role: "user",
+            content: `That reply was not usable: ${problem}. Reply again with the complete, corrected JSON object only.`,
+          },
+        );
+      };
+
       let json: unknown;
       try {
-        json = JSON.parse(textOf(message));
+        json = extractJson(text);
       } catch {
-        lastError = "output was not valid JSON";
+        retryWith("output was not valid JSON");
         continue;
       }
       const parsed = opts.schema.safeParse(json);
       if (!parsed.success) {
-        lastError = `output failed validation: ${parsed.error.issues
-          .slice(0, 3)
-          .map((i) => `${i.path.join(".")} ${i.message}`)
-          .join("; ")}`;
+        retryWith(
+          `output failed validation: ${parsed.error.issues
+            .slice(0, 8)
+            .map((i) => `${i.path.join(".") || "(root)"} ${i.message}`)
+            .join("; ")}`,
+        );
         continue;
       }
 
