@@ -8,13 +8,13 @@ M1 — Profile + Evaluator + manual add (see docs/BRD.md §9). M0 is done.
 
 ## Status
 
-| Milestone                                | Status                               | Notes                                                                  |
-| ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
-| M0 Skeleton + deploy                     | Code complete; awaiting deploy check | lint, typecheck and tests pass locally; deploy steps in docs/DEPLOY.md |
-| M1 Profile + Evaluator + manual add      | Not started                          |                                                                        |
-| M2 Discovery + digest + tracker          | Not started                          |                                                                        |
-| M3 Tailoring, outreach, prep             | Not started                          |                                                                        |
-| M4 Gmail alerts, search queries, metrics | Not started                          |                                                                        |
+| Milestone                                | Status            | Notes                                               |
+| ---------------------------------------- | ----------------- | --------------------------------------------------- |
+| M0 Skeleton + deploy                     | Done (2026-12-01) | Live on Railway; phone sign-in and install verified |
+| M1 Profile + Evaluator + manual add      | Not started       |                                                     |
+| M2 Discovery + digest + tracker          | Not started       |                                                     |
+| M3 Tailoring, outreach, prep             | Not started       |                                                     |
+| M4 Gmail alerts, search queries, metrics | Not started       |                                                     |
 
 ## Log
 
