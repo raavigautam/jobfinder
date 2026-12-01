@@ -20,6 +20,15 @@ M1 — Profile + Evaluator + manual add (see docs/BRD.md §9). M0 is done.
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-01 — **`docs/LESSONS.md` is now `docs/JOURNAL.md`.**
+  - It is now a BRD implementation journal covering:
+    - the as-built architecture (with a diagram) and deviations from the BRD;
+    - the 38 tests by area and the planned evals with their BRD thresholds;
+    - dated journal entries and the lessons list;
+    - build-in-public material.
+  - CLAUDE.md updated to match.
+  - **Next:** M1 plan.
+
 - 2026-12-01 — **Docs and icon.**
   - New app icon: a JP monogram (#2).
   - Added `docs/LESSONS.md` with 15 lessons from M0 and a LinkedIn post-material section.
