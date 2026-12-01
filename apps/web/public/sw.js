@@ -3,7 +3,7 @@
  * down. It deliberately does not cache authenticated pages or API responses;
  * offline reading of shortlisted roles and prep packs comes in a later milestone.
  */
-const CACHE = "jobpilot-shell-v1";
+const CACHE = "jobpilot-shell-v2";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png"];
 

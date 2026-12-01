@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#2f5bea"/>
+  <rect width="512" height="512" fill="#14171f"/>
   <g transform="translate(256 256)">
-    <path d="M-150 30 L150 -120 L40 150 L5 55 Z" fill="#ffffff"/>
-    <path d="M5 55 L150 -120 L-60 70 Z" fill="#c9d6ff"/>
+    <text x="0" y="74" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="800" font-size="230" fill="#ffffff" letter-spacing="-8">JP</text>
+    <rect x="-106" y="116" width="212" height="18" rx="9" fill="#7b9bff"/>
   </g>
 </svg>
