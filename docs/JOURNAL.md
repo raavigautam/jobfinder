@@ -233,6 +233,37 @@ labelled fixture.
 Newest first. Each entry covers what we set out to do, what happened, how we adapted, and the
 takeaways.
 
+### 2026-12-01: first real draft, and typed answers lost on the review form
+
+**What happened:**
+
+- Your first real profile build succeeded: draft v1 in about 3 minutes, with no grammar error.
+- While reviewing it you typed long answers, ticked some sections and tapped Approve, and every
+  answer vanished.
+- **Why:** Approve posted the whole form to the server, the server refused because some sections
+  were still unticked, and it redirected back. A redirect reloads the page, and a reload throws
+  away whatever was typed in the form. Android killing the app in the background would have lost
+  them the same way.
+
+**How we adapted:**
+
+- **Autosave:** every answer, correction and tick is saved to this device as you type, and saved
+  straight away when the app goes to the background. It is restored on reload, with a
+  "Restored your unsent answers" note.
+- **Approve checks before it submits:** the button shows _Approve (3/11)_ until every section is
+  ticked. A tap shows how many are left and scrolls to the first unticked section, so nothing is
+  posted.
+- **Unsent answers:** approving while answers are unsent asks for confirmation first, because
+  approval doesn't use them.
+- **Update draft won't submit an empty form.**
+
+**Tested** at 375 px:
+
+- tick 3 sections, tap Approve: blocked, answers kept;
+- reload: answers and ticks restored;
+- tick all, then Approve with unsent answers: the confirmation appears;
+- Update draft: answers reach the job.
+
 ### 2026-12-01: LinkedIn screenshots as a profile source
 
 **Goal:** you suggested a LinkedIn URL or screenshots as profile sources, since the LinkedIn app
@@ -422,6 +453,7 @@ Short takeaways, each linked to the journal entry it came from.
     are. _(11-30)_
 18. **In-process Postgres (PGlite) makes migration tests free in CI.** _(11-30)_
 19. **Fakes can't catch provider limits.** Unit tests with a fake client passed, but the real API rejected the schema's size. Make the first real call early and cheap, and keep a fallback path. _(12-01, M1a)_
+20. **Never let a server round-trip be the only place a long form is checked.** On a phone, validate before submitting and autosave what's typed; a reload or a background kill must not cost the user their writing. _(12-01, M1a)_
 
 ---
 

@@ -3,6 +3,7 @@ import { listVersions, PROFILE_SECTIONS, QUEUES, type ProfileVersionRow } from "
 import { agentRuns, getDb } from "@jobpilot/db";
 import { auth, signOut } from "@/auth";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { DraftFormGuard } from "@/components/DraftFormGuard";
 import { PageHeader } from "@/components/PageHeader";
 import { ProfileSection } from "@/components/ProfileSection";
 import { getJobState } from "@/lib/queue";
@@ -83,7 +84,7 @@ function UploadForm({ first }: { first: boolean }) {
 function DraftReview({ draft }: { draft: ProfileVersionRow }) {
   const { profile, questions, notes } = draft.data;
   return (
-    <form method="post" className="stack">
+    <form id="draft-review" method="post" className="stack">
       <input type="hidden" name="versionId" value={draft.id} />
       <section className="card notice">
         <h2>Draft v{draft.version}: review it section by section</h2>
@@ -129,18 +130,12 @@ function DraftReview({ draft }: { draft: ProfileVersionRow }) {
         </section>
       ) : null}
 
-      <div className="sticky-actions">
-        <button type="submit" formAction="/api/profile/revise" className="btn btn-block">
-          Update draft
-        </button>
-        <button
-          type="submit"
-          formAction="/api/profile/approve"
-          className="btn btn-primary btn-block"
-        >
-          Approve v{draft.version}
-        </button>
-      </div>
+      <DraftFormGuard
+        formId="draft-review"
+        versionId={draft.id}
+        version={draft.version}
+        totalSections={PROFILE_SECTIONS.length}
+      />
     </form>
   );
 }

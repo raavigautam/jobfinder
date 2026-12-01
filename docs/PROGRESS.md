@@ -20,6 +20,13 @@ M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a (
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-01 — **Fix: profile review lost typed answers.**
+  - The first real draft (v1) built in about 3 minutes.
+  - The review form now autosaves on the device.
+  - Approve is blocked until every section is ticked, Update draft won't submit an empty form,
+    and approving with unsent answers asks first.
+  - **Next:** finish and approve your profile, then M1b.
+
 - 2026-12-01 — **LinkedIn screenshots as a profile source** (up to 10 images), and any mix of CV,
   LinkedIn PDF and screenshots can start a profile.
   - The runtime now falls back to `json_prompt` automatically on "grammar too large".
