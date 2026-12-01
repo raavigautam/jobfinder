@@ -4,21 +4,32 @@ Claude Code updates this file at the end of every task.
 
 ## Current milestone
 
-M1 — Profile + Evaluator + manual add (see docs/BRD.md §9). M0 is done.
+M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a (settings + profile) built; M1b (evaluate) next.
 
 ## Status
 
-| Milestone                                | Status            | Notes                                               |
-| ---------------------------------------- | ----------------- | --------------------------------------------------- |
-| M0 Skeleton + deploy                     | Done (2026-12-01) | Live on Railway; phone sign-in and install verified |
-| M1 Profile + Evaluator + manual add      | Not started       |                                                     |
-| M2 Discovery + digest + tracker          | Not started       |                                                     |
-| M3 Tailoring, outreach, prep             | Not started       |                                                     |
-| M4 Gmail alerts, search queries, metrics | Not started       |                                                     |
+| Milestone                                       | Status            | Notes                                                                            |
+| ----------------------------------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| M0 Skeleton + deploy                            | Done (2026-12-01) | Live on Railway; phone sign-in and install verified                              |
+| M1 Profile + Evaluator + manual add + discovery | In progress       | M1a built (settings, Profile Builder, versions); M1b evaluate, M1c discover next |
+| M2 Discovery + digest + tracker                 | Not started       |                                                                                  |
+| M3 Tailoring, outreach, prep                    | Not started       |                                                                                  |
+| M4 Gmail alerts, search queries, metrics        | Not started       |                                                                                  |
 
 ## Log
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
+
+- 2026-12-01 — **M1a built: settings + profile.**
+  - Migration 0001 adds the `settings` table, profile draft/approved status and CV file storage,
+    plus the columns M1b and M1c need.
+  - `packages/agents` runtime: models and effort from settings, structured output with Zod and
+    one retry, refusal fallback, daily cost cap, and `agent_runs` logging.
+  - Profile Builder (Opus 5.5) runs as a `profile.build` job in the worker.
+  - Profile tab: CV and LinkedIn upload, a section-by-section draft review with corrections and
+    questions, approval, and version history.
+  - 66 tests pass; tested end to end in a browser at 375 px against a local Postgres and worker.
+  - **Next:** set `ANTHROPIC_API_KEY` on Railway, build your real profile, then M1b.
 
 - 2026-12-01 — **`docs/LESSONS.md` is now `docs/JOURNAL.md`.**
   - It is now a BRD implementation journal covering:

@@ -12,8 +12,8 @@ The Railway project **`jobpilot`** already exists, with everything in steps 1–
   - `web` only: `AUTH_TRUST_HOST=true`, `PORT=8080` and
     `AUTH_URL=https://web-production-0360dbc7.up.railway.app`
 
-**What's left for you:** steps 4, 5 and 6 (secrets, the Google OAuth client and the `web`
-variables), then step 8. Use `<domain>` = `web-production-0360dbc7.up.railway.app`.
+**Status:** steps 4–6 and 8 were done on 2026-12-01 (live, signed in, installed on Android).
+**Next for M1:** add `ANTHROPIC_API_KEY` (see "Claude API key (M1)" below).
 
 The rest of this guide is kept as a reference for rebuilding the project from scratch.
 
@@ -115,7 +115,8 @@ PORT=8080
 `localhost:8080`, so Google returns `redirect_uri_mismatch` and the browser is sent to
 `localhost`.
 
-`ANTHROPIC_API_KEY` (M1) and `RESEND_API_KEY` (M2) are not needed yet.
+`RESEND_API_KEY` (M2) is not needed yet. `ANTHROPIC_API_KEY` is needed from M1: see
+"Claude API key (M1)" below.
 
 Tap **Deploy** (or **Apply changes**). Then open **Deployments → latest → View logs**. The
 pre-deploy logs should show:
@@ -184,6 +185,22 @@ The token in the header is the only credential this Shortcut needs. If you ever 
 `SHARE_TOKEN` on Railway, update the Shortcut too.
 
 ---
+
+## Claude API key (M1)
+
+The agents call the Claude API from the **worker**; from M1c, the `cron-discover` service calls it
+too.
+
+1. Create a key at **console.anthropic.com** → **API keys** → **Create key**. Consider setting a
+   monthly spend limit in the Console as a backstop; the app also has its own daily cap (default
+   $10, in settings).
+2. In Railway, open **worker** → **Variables** → **+ New Variable**: `ANTHROPIC_API_KEY` = your
+   key. Use **+ New Variable**, not the Raw Editor, because saving the Raw Editor replaces the
+   whole list.
+3. Add the same variable to **cron-discover**, and to **web** (web doesn't call the API in M1a, but
+   later steps may).
+4. Check it: in the app, open **Profile** and upload your CV. Within about 1–3 minutes a draft
+   appears. If you see "The Claude API key is missing or invalid", recheck step 2.
 
 ## Troubleshooting
 
