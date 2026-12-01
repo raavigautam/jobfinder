@@ -21,6 +21,17 @@ M0 — Skeleton and deploy (see docs/BRD.md §9). Code complete; waiting on the 
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-01 — **Deployed and verified on Railway.**
+  - The secrets and Google OAuth client are set. `web` is live at
+    `https://web-production-0360dbc7.up.railway.app`.
+  - `/api/health` returns `{"ok":true,"db":true}`, and Google sign-in on desktop lands on Inbox.
+  - Two fixes were needed:
+    - Restored `DATABASE_URL`, `AUTH_TRUST_HOST` and `PORT` after Railway's Raw Editor replaced
+      the variable list.
+    - Added `AUTH_URL` (Auth.js saw the internal `localhost:8080`, which caused
+      `redirect_uri_mismatch`).
+  - **Remaining for M0:** phone sign-in and Add to Home Screen.
+
 - 2026-12-01 — **Railway project `jobpilot` created** via the Railway connector.
   - Services: Postgres, web, worker, cron-discover, cron-digest, all in us-west2.
   - Web domain: `web-production-0360dbc7.up.railway.app`.
