@@ -7,8 +7,11 @@ export const QUEUES = {
 
 export const profileBuildJobSchema = z.object({
   userId: z.string(),
-  cvVersionId: z.string(),
+  /** Null when the profile is built only from LinkedIn (PDF or screenshots). */
+  cvVersionId: z.string().nullable(),
   linkedinVersionId: z.string().nullable(),
+  /** cv_versions rows holding LinkedIn screenshots (images). */
+  linkedinImageIds: z.array(z.string()).default([]),
   /** Set when revising: the draft the answers/corrections apply to. */
   baseVersionId: z.string().nullable(),
   answers: z.array(z.object({ question: z.string(), answer: z.string() })),

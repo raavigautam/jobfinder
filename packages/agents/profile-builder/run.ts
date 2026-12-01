@@ -1,3 +1,4 @@
+import type Anthropic from "@anthropic-ai/sdk";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { duplicateItemIds, type Settings } from "@jobpilot/core";
@@ -13,8 +14,10 @@ export interface BuildProfileInput {
   db: Db;
   userId: string;
   settings: Settings;
-  cvText: string;
+  cvText: string | null;
   linkedinText?: string | null;
+  /** Screenshots of the candidate's own LinkedIn profile (base64). */
+  screenshots?: { mimeType: string; base64: string }[];
   /** Present when revising an existing draft. */
   previous?: ProfileDraft | null;
   answers?: { question: string; answer: string }[];
@@ -26,8 +29,18 @@ export interface BuildProfileInput {
 const block = (tag: string, body: string) => `<${tag}>\n${body}\n</${tag}>`;
 
 export function buildUserMessage(input: BuildProfileInput): string {
-  const parts = [block("cv", input.cvText)];
+  const parts: string[] = [];
+  if (input.cvText) parts.push(block("cv", input.cvText));
   if (input.linkedinText) parts.push(block("linkedin_export", input.linkedinText));
+  const shots = input.screenshots?.length ?? 0;
+  if (shots) {
+    parts.push(
+      block(
+        "linkedin_screenshots",
+        `The ${shots} image${shots > 1 ? "s" : ""} above ${shots > 1 ? "are screenshots" : "is a screenshot"} of the candidate's own LinkedIn profile, in upload order.`,
+      ),
+    );
+  }
   if (input.previous) {
     parts.push(block("previous_draft", JSON.stringify(input.previous)));
     const answered = (input.answers ?? []).filter((a) => a.answer.trim());
@@ -54,6 +67,19 @@ export function buildUserMessage(input: BuildProfileInput): string {
   return parts.join("\n\n");
 }
 
+/** Images first, then the text (the order Claude reads best). */
+export function buildUserContent(input: BuildProfileInput): Anthropic.Beta.BetaContentBlockParam[] {
+  const images: Anthropic.Beta.BetaContentBlockParam[] = (input.screenshots ?? []).map((s) => ({
+    type: "image",
+    source: {
+      type: "base64",
+      media_type: s.mimeType as "image/png" | "image/jpeg" | "image/webp" | "image/gif",
+      data: s.base64,
+    },
+  }));
+  return [...images, { type: "text", text: buildUserMessage(input) }];
+}
+
 export async function buildProfileDraft(
   input: BuildProfileInput,
 ): Promise<AgentResult<ProfileDraft>> {
@@ -66,7 +92,7 @@ export async function buildProfileDraft(
     promptVersion: PROMPT_VERSION,
     inputRef: input.inputRef,
     system: [{ type: "text", text: PROMPT }],
-    messages: [{ role: "user", content: buildUserMessage(input) }],
+    messages: [{ role: "user", content: buildUserContent(input) }],
     schema: profileDraftSchema,
     // The full profile schema is too large for the API's structured-output
     // grammar ("compiled grammar is too large"), so it goes in the prompt and

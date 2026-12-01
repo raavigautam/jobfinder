@@ -43,7 +43,7 @@ function UploadForm({ first }: { first: boolean }) {
     <form action="/api/profile/cv" method="post" encType="multipart/form-data" className="stack">
       <label className="field">
         <span>CV (PDF, DOCX or TXT)</span>
-        <input type="file" name="cv" accept=".pdf,.docx,.txt,application/pdf" required />
+        <input type="file" name="cv" accept=".pdf,.docx,.txt,application/pdf" />
       </label>
       <label className="field">
         <span>
@@ -52,12 +52,29 @@ function UploadForm({ first }: { first: boolean }) {
         </span>
         <input type="file" name="linkedin" accept=".pdf,application/pdf" />
       </label>
+      <label className="field">
+        <span>
+          LinkedIn screenshots{" "}
+          <span className="muted">(optional: up to 10, from the LinkedIn app)</span>
+        </span>
+        <input
+          type="file"
+          name="linkedin_images"
+          accept="image/png,image/jpeg,image/webp"
+          multiple
+        />
+        <span className="muted small">
+          Scroll through your profile and screenshot each part: About, Experience (tap “Show all”),
+          Skills, Education. Only your own profile; JobPilot never opens LinkedIn itself.
+        </span>
+      </label>
       <button type="submit" className="btn btn-primary btn-block">
         {first ? "Build my profile" : "Upload and redraft"}
       </button>
       <p className="muted small">
-        The Profile Builder drafts your profile only from these files and your answers. It never
-        invents experience or metrics, and asks instead.
+        Add at least one: your CV, your LinkedIn PDF or LinkedIn screenshots. More sources make a
+        better first draft. The Profile Builder drafts your profile only from these files and your
+        answers. It never invents experience or metrics, and asks instead.
       </p>
     </form>
   );

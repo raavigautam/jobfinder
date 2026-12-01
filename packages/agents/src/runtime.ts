@@ -88,6 +88,12 @@ function fallbackParams(model: string): Partial<Anthropic.Beta.MessageCreatePara
   return { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
 }
 
+/** The 400 the API returns when a structured-output schema is too large. */
+export function isGrammarTooLarge(err: unknown): boolean {
+  const e = err as { status?: number; message?: string } | null;
+  return e?.status === 400 && /grammar is too large/i.test(e.message ?? "");
+}
+
 /** System block telling the model the exact JSON shape (json_prompt mode). */
 export function jsonFormatInstruction(schema: z.ZodType): Anthropic.Beta.BetaTextBlockParam {
   return {
@@ -151,27 +157,40 @@ export async function runAgent<S extends z.ZodType>(
   const totals = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: 0 };
   let servedModel = model;
 
-  const mode = opts.outputMode ?? "structured";
-  const system =
-    mode === "json_prompt" ? [...opts.system, jsonFormatInstruction(opts.schema)] : opts.system;
-  const outputConfig =
-    mode === "json_prompt" ? { effort } : { effort, format: betaZodOutputFormat(opts.schema) };
   const messages = [...opts.messages];
+  let mode = opts.outputMode ?? "structured";
+  const requestFor = (m: "structured" | "json_prompt") =>
+    ({
+      model,
+      max_tokens: opts.maxTokens ?? 32000,
+      system:
+        m === "json_prompt" ? [...opts.system, jsonFormatInstruction(opts.schema)] : opts.system,
+      messages,
+      thinking: { type: "adaptive" },
+      output_config:
+        m === "json_prompt" ? { effort } : { effort, format: betaZodOutputFormat(opts.schema) },
+      ...fallbackParams(model),
+    }) as Anthropic.Beta.MessageCreateParamsStreaming;
 
   try {
     let lastError = "";
     for (let attempt = 0; attempt < 2; attempt++) {
-      const message = await client.beta.messages
-        .stream({
-          model,
-          max_tokens: opts.maxTokens ?? 32000,
-          system,
-          messages,
-          thinking: { type: "adaptive" },
-          output_config: outputConfig,
-          ...fallbackParams(model),
-        } as Anthropic.Beta.MessageCreateParamsStreaming)
-        .finalMessage();
+      let message: Anthropic.Beta.BetaMessage;
+      try {
+        message = await client.beta.messages.stream(requestFor(mode)).finalMessage();
+      } catch (err) {
+        // The API can't compile very large schemas into a grammar. Switch this
+        // run to json_prompt and try again without spending a retry.
+        if (mode === "structured" && isGrammarTooLarge(err)) {
+          console.warn(
+            `[agents] ${opts.agentName}: schema too large for structured outputs; using json_prompt`,
+          );
+          mode = "json_prompt";
+          message = await client.beta.messages.stream(requestFor(mode)).finalMessage();
+        } else {
+          throw err;
+        }
+      }
 
       servedModel = message.model;
       const u = message.usage;

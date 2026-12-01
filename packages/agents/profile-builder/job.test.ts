@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listVersions, saveCv } from "@jobpilot/core";
+import { listVersions, saveCv, saveScreenshots } from "@jobpilot/core";
 import { sampleProfile } from "@jobpilot/core/testing";
 import { ensureUser, type Db } from "@jobpilot/db";
 import { createTestDb } from "@jobpilot/db/testing";
@@ -60,6 +60,49 @@ describe("profile.build job", () => {
     expect(sent).toContain("$210k");
     const versions = await listVersions(db, userId);
     expect(versions[0]?.data.source.based_on_version).toBe(1);
+  });
+
+  it("builds from screenshots alone and carries their IDs into the version", async () => {
+    const ids = await saveScreenshots(db, userId, [
+      { name: "a.png", bytes: new Uint8Array([7]), mimeType: "image/png" },
+    ]);
+    const { client, requests } = fakeClient([reply]);
+    const res = await handleProfileBuild(
+      db,
+      {
+        userId,
+        cvVersionId: null,
+        linkedinVersionId: null,
+        linkedinImageIds: ids,
+        baseVersionId: null,
+        answers: [],
+        corrections: [],
+      },
+      client,
+    );
+    const sent = JSON.stringify(requests[0]);
+    expect(sent).toContain('"type":"image"');
+    expect(sent).not.toContain("<cv>");
+    const v = (await listVersions(db, userId)).find((x) => x.id === res.versionId);
+    expect(v?.data.source.linkedin_image_ids).toEqual(ids);
+  });
+
+  it("refuses to run with no sources at all", async () => {
+    await expect(
+      handleProfileBuild(
+        db,
+        {
+          userId,
+          cvVersionId: null,
+          linkedinVersionId: null,
+          linkedinImageIds: [],
+          baseVersionId: null,
+          answers: [],
+          corrections: [],
+        },
+        fakeClient([reply]).client,
+      ),
+    ).rejects.toThrow("No CV");
   });
 
   it("rejects a malformed payload", async () => {

@@ -90,6 +90,29 @@ describe("runAgent", () => {
     expect(runs.at(-1)?.error).toContain("failed validation");
   });
 
+  it("falls back to json_prompt when the API says the schema grammar is too large", async () => {
+    const { client, requests } = fakeClient([
+      {
+        text: "",
+        error: {
+          status: 400,
+          message: "The compiled grammar is too large, which would cause performance issues.",
+        },
+      },
+      { text: '{"answer":"recovered"}' },
+    ]);
+    const res = await runAgent(base(client));
+    expect(res.output.answer).toBe("recovered");
+    const [first, second] = requests as { output_config: { format?: unknown } }[];
+    expect(first?.output_config.format).toBeDefined();
+    expect(second?.output_config.format).toBeUndefined();
+  });
+
+  it("does not swallow other API errors", async () => {
+    const { client } = fakeClient([{ text: "", error: { status: 400, message: "bad request" } }]);
+    await expect(runAgent(base(client))).rejects.toThrow("bad request");
+  });
+
   it("surfaces a refusal without retrying", async () => {
     const { client } = fakeClient([{ text: "", stop: "refusal", category: "cyber" }]);
     await expect(runAgent(base(client))).rejects.toThrow("declined");

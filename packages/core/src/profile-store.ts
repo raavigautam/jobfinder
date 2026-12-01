@@ -1,4 +1,4 @@
-import { and, desc, eq, max } from "drizzle-orm";
+import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { z } from "zod";
 import { cvVersions, profileVersions, starStories, type Db } from "@jobpilot/db";
 import {
@@ -14,6 +14,7 @@ export const profileVersionJsonSchema = profileDraftSchema.extend({
   source: z.object({
     cv_version_id: z.string().nullable(),
     linkedin_version_id: z.string().nullable(),
+    linkedin_image_ids: z.array(z.string()).default([]),
     based_on_version: z.number().nullable(),
   }),
   approved_sections: z.array(z.string()).default([]),
@@ -30,6 +31,48 @@ export interface ProfileVersionRow {
 }
 
 export class ProfileStoreError extends Error {}
+
+/** Stores LinkedIn screenshots as `cv_versions` rows (`track = "linkedin_screenshot"`, no text). */
+export async function saveScreenshots(
+  db: Db,
+  userId: string,
+  images: { name: string; bytes: Uint8Array; mimeType: string }[],
+): Promise<string[]> {
+  if (!images.length) return [];
+  const rows = await db
+    .insert(cvVersions)
+    .values(
+      images.map((i) => ({
+        userId,
+        track: "linkedin_screenshot",
+        fileName: i.name,
+        mimeType: i.mimeType,
+        fileData: Buffer.from(i.bytes),
+        isMaster: false,
+      })),
+    )
+    .returning({ id: cvVersions.id });
+  return rows.map((r) => r.id);
+}
+
+/** Screenshot bytes as base64, in the order the IDs were given. */
+export async function getScreenshots(
+  db: Db,
+  userId: string,
+  ids: readonly string[],
+): Promise<{ mimeType: string; base64: string }[]> {
+  if (!ids.length) return [];
+  const rows = await db
+    .select({ id: cvVersions.id, mimeType: cvVersions.mimeType, data: cvVersions.fileData })
+    .from(cvVersions)
+    .where(and(eq(cvVersions.userId, userId), inArray(cvVersions.id, [...ids])));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.map((id) => {
+    const r = byId.get(id);
+    if (!r?.data || !r.mimeType) throw new ProfileStoreError("Screenshot not found");
+    return { mimeType: r.mimeType, base64: Buffer.from(r.data).toString("base64") };
+  });
+}
 
 /** Stores an uploaded CV (`track = "linkedin_export"` for a LinkedIn PDF). */
 export async function saveCv(
@@ -85,11 +128,13 @@ export async function saveDraftVersion(
   db: Db,
   userId: string,
   draft: ProfileDraft,
-  source: ProfileVersionJson["source"],
+  source: Omit<ProfileVersionJson["source"], "linkedin_image_ids"> & {
+    linkedin_image_ids?: string[];
+  },
 ): Promise<ProfileVersionRow> {
   const data: ProfileVersionJson = {
     ...profileDraftSchema.parse(draft),
-    source,
+    source: { ...source, linkedin_image_ids: source.linkedin_image_ids ?? [] },
     approved_sections: [],
   };
   return db.transaction(async (tx) => {
