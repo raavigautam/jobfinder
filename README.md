@@ -3,6 +3,7 @@
 A private, phone-first PWA that finds PM roles daily, scores them APPLY / MAYBE / SKIP against a
 career profile, and helps tailor, track and prep. Spec: [docs/BRD.md](docs/BRD.md). Status:
 [docs/PROGRESS.md](docs/PROGRESS.md). Deploy: [docs/DEPLOY.md](docs/DEPLOY.md).
+Decisions: [docs/DECISIONS.md](docs/DECISIONS.md). Lessons learned: [docs/LESSONS.md](docs/LESSONS.md).
 
 ## Local development
 

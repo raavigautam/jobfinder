@@ -20,6 +20,12 @@ M1 — Profile + Evaluator + manual add (see docs/BRD.md §9). M0 is done.
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-01 — **Docs and icon.**
+  - New app icon: a JP monogram (#2).
+  - Added `docs/LESSONS.md` with 15 lessons from M0 and a LinkedIn post-material section.
+  - CLAUDE.md now requires updating LESSONS.md after each task.
+  - **Next:** M1 plan.
+
 - 2026-12-01 — **M0 done.**
   - Android phone: signed in with Google, installed via Chrome "Install and create shortcut", and
     the app opens standalone with the five tabs.
