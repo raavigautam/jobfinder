@@ -20,6 +20,9 @@ The full spec is `docs/BRD.md`. It is the source of truth for scope, schemas and
 - Update `docs/PROGRESS.md` (milestone, what changed, what's next).
 - Record any design decision that changes the BRD in `docs/DECISIONS.md` (date, decision, why),
   and update the matching BRD section.
+- Add anything non-obvious you learned (a bug's root cause, a platform gotcha, a step that confused
+  the user) to `docs/LESSONS.md` as what happened / why / fix / takeaway. Update its "LinkedIn post
+  material" section when a milestone produces a new number, screenshot or story beat.
 
 ## Non-negotiable guardrails
 - Never build anything that submits applications, sends email/LinkedIn messages, or posts on the user's behalf.
