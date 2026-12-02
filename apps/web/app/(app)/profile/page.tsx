@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import Link from "next/link";
 import { listVersions, PROFILE_SECTIONS, QUEUES, type ProfileVersionRow } from "@jobpilot/core";
 import { agentRuns, getDb } from "@jobpilot/db";
 import { auth, signOut } from "@/auth";
@@ -12,7 +13,7 @@ import { currentUserId } from "@/lib/user";
 export const metadata = { title: "Profile" };
 export const dynamic = "force-dynamic";
 
-type Search = { job?: string; error?: string; approved?: string };
+type Search = { job?: string; error?: string; approved?: string; editing?: string };
 
 async function buildStatus(userId: string, jobId: string | undefined) {
   const db = getDb();
@@ -216,6 +217,15 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
               {active.data.profile.roles.length} roles · {active.data.profile.star_stories.length}{" "}
               STAR stories · {active.data.profile.skills.length} skills
             </p>
+            {!draft ? (
+              <form action="/api/profile/edit" method="post">
+                <button type="submit" className="btn btn-block">
+                  Edit profile
+                </button>
+              </form>
+            ) : (
+              <p className="muted small">Editing as draft v{draft.version} above.</p>
+            )}
             <details>
               <summary className="small">View the full profile</summary>
               {PROFILE_SECTIONS.map((s) => (
@@ -258,6 +268,12 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             </ul>
           </section>
         ) : null}
+
+        <section className="card">
+          <Link href="/settings" className="btn btn-block">
+            Settings, usage &amp; evaluator accuracy
+          </Link>
+        </section>
 
         <section className="card">
           <h2>Account</h2>

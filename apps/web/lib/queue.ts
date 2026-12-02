@@ -1,3 +1,4 @@
+import { JOB_EVALUATE_SEND_OPTIONS, QUEUES, type JobEvaluateJob } from "@jobpilot/core";
 import { PgBoss } from "pg-boss";
 
 /**
@@ -36,4 +37,10 @@ export async function getJobState(
   const b = await getBoss();
   const job = await b.getJobById(queue, id);
   return job ? { state: job.state, output: job.output } : null;
+}
+
+/** Queue parse + evaluate for a job (idempotent unless force). */
+export async function enqueueEvaluate(userId: string, jobId: string, force = false) {
+  const payload: JobEvaluateJob = { userId, jobId, force };
+  return (await getBoss()).send(QUEUES.jobEvaluate, payload, JOB_EVALUATE_SEND_OPTIONS);
 }

@@ -20,14 +20,17 @@
     "db:seed": "pnpm --filter @jobpilot/db seed",
     "worker": "tsx workers/queue.ts",
     "job:discover": "tsx jobs/discover.ts",
-    "job:digest": "tsx jobs/digest.ts"
+    "job:digest": "tsx jobs/digest.ts",
+    "eval": "tsx evals/run.ts"
   },
   "dependencies": {
     "@jobpilot/core": "workspace:*",
     "@jobpilot/db": "workspace:*",
     "pg-boss": "^12.40.0",
     "tsx": "^4.23.15",
-    "@jobpilot/agents": "workspace:*"
+    "@jobpilot/agents": "workspace:*",
+    "zod": "^4.6.7",
+    "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

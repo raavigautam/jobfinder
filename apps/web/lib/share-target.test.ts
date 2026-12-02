@@ -85,7 +85,7 @@ describe("POST /api/share-target", () => {
     const { deps: d, save } = deps({ getSessionEmail: async () => "me@example.com" });
     const res = await handleShareTarget(form({ title: "Senior PM", text: "https://x.test/2" }), d);
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/jobs?shared=job-1");
+    expect(res.headers.get("location")).toBe("/jobs/job-1");
     expect(save).toHaveBeenCalledWith({ title: "Senior PM", text: "https://x.test/2", url: null });
   });
 

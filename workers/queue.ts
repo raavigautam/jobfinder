@@ -3,6 +3,7 @@
  * model calls survive a closed phone or a web redeploy; web only enqueues.
  */
 import { PgBoss } from "pg-boss";
+import { handleJobEvaluate } from "@jobpilot/agents/evaluator/job";
 import { handleProfileBuild } from "@jobpilot/agents/profile-builder/job";
 import { QUEUES } from "@jobpilot/core";
 import { createDb } from "@jobpilot/db";
@@ -27,6 +28,22 @@ async function main() {
       return res;
     } catch (err) {
       console.error(`[worker] ${QUEUES.profileBuild} ${job.id} failed`, err);
+      throw err;
+    }
+  });
+
+  // BRD §7: concurrency 3 with retries; each job is one posting.
+  await boss.work(QUEUES.jobEvaluate, { localConcurrency: 3 }, async ([job]) => {
+    if (!job) return;
+    const started = Date.now();
+    try {
+      const res = await handleJobEvaluate(db, job.data);
+      console.log(
+        `[worker] ${QUEUES.jobEvaluate} ${job.id} ${res.status}${"verdict" in res ? ` ${res.verdict} ${res.fitScore}` : ` (${res.message})`} in ${Date.now() - started}ms`,
+      );
+      return res;
+    } catch (err) {
+      console.error(`[worker] ${QUEUES.jobEvaluate} ${job.id} failed`, err);
       throw err;
     }
   });

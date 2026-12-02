@@ -5,3 +5,12 @@ export { greenhouseSource } from "./greenhouse";
 export { leverSource } from "./lever";
 export { manualSource } from "./manual";
 export { searchSource } from "./search";
+export {
+  BlockedSourceError,
+  detectAts,
+  fetchJobPosting,
+  FetchJobError,
+  htmlToText,
+  isBlockedHost,
+  type FetchedPosting,
+} from "./fetch-job";

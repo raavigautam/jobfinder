@@ -238,3 +238,26 @@ export async function approveVersion(
     return toRow(row);
   });
 }
+
+/**
+ * "Edit profile": copies the active version into a new draft (no model call),
+ * keeping its open questions, so you can correct sections, answer questions and
+ * approve a new version. Returns the existing draft if one is already open.
+ */
+export async function createEditDraft(db: Db, userId: string): Promise<ProfileVersionRow> {
+  const versions = await listVersions(db, userId);
+  const latest = versions[0];
+  if (latest?.status === "draft") return latest;
+  const active = versions.find((v) => v.status === "approved");
+  if (!active) throw new ProfileStoreError("There's no approved profile to edit yet");
+  return saveDraftVersion(
+    db,
+    userId,
+    {
+      profile: active.data.profile,
+      questions: active.data.questions,
+      notes: `Editing v${active.version}. Correct any section or answer open questions, then Update draft. Approve when it's right.`,
+    },
+    { ...active.data.source, based_on_version: active.version },
+  );
+}

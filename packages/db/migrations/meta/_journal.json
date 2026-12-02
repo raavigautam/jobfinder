@@ -15,6 +15,13 @@
       "when": 1796133820943,
       "tag": "0001_stormy_redwing",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796178181620,
+      "tag": "0002_flat_mister_sinister",
+      "breakpoints": true
     }
   ]
 }

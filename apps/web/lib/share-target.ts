@@ -69,7 +69,7 @@ export async function handleShareTarget(req: Request, deps: ShareDeps): Promise<
   }
 
   if (browser) {
-    return seeOther(`/jobs?shared=${result.jobId}`);
+    return seeOther(`/jobs/${result.jobId}`);
   }
   return Response.json(
     { ok: true, id: result.jobId, created: result.created },
