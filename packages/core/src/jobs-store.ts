@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
-import { evaluations, jobs, overrides, type Db } from "@jobpilot/db";
+import { evaluations, jobFiles, jobSources, jobs, overrides, type Db } from "@jobpilot/db";
 import type { EvaluationOutput, ParsedJob, ScoredEvaluation, Verdict } from "./evaluation";
 
 export type JobRow = typeof jobs.$inferSelect;
@@ -337,4 +337,62 @@ export async function spendSummary(db: Db, userId: string, now = new Date()) {
     monthUsd: Number(r.month ?? 0),
     avgLatencyMs: r.avg_latency ? Math.round(Number(r.avg_latency)) : null,
   }));
+}
+
+/** The share-sheet caption (raw shared text) for a job, if any. */
+export async function shareCaption(db: Db, userId: string, jobId: string): Promise<string | null> {
+  const rows = await db
+    .select({ raw: jobSources.rawPayload })
+    .from(jobSources)
+    .where(and(eq(jobSources.userId, userId), eq(jobSources.jobId, jobId)))
+    .orderBy(desc(jobSources.fetchedAt));
+  for (const r of rows) {
+    const t = (r.raw as { text?: string | null; title?: string | null } | null) ?? null;
+    const v = [t?.title, t?.text].filter(Boolean).join(" ").trim();
+    if (v) return v;
+  }
+  return null;
+}
+
+/** Screenshots attached to a job, oldest first, as base64. */
+export async function jobScreenshots(db: Db, userId: string, jobId: string) {
+  const rows = await db
+    .select({ mimeType: jobFiles.mimeType, data: jobFiles.fileData })
+    .from(jobFiles)
+    .where(and(eq(jobFiles.userId, userId), eq(jobFiles.jobId, jobId)))
+    .orderBy(jobFiles.createdAt);
+  return rows.map((r) => ({
+    mimeType: r.mimeType,
+    base64: Buffer.from(r.data).toString("base64"),
+  }));
+}
+
+/** Records how a job's text was obtained (shown on the card). */
+export async function noteJobSource(
+  db: Db,
+  userId: string,
+  jobId: string,
+  source: "ats" | "manual",
+  note: string,
+  extra: Record<string, unknown> = {},
+) {
+  await db.insert(jobSources).values({ userId, jobId, source, rawPayload: { note, ...extra } });
+}
+
+/** Latest provenance note for a job, if any. */
+export async function latestSourceNote(
+  db: Db,
+  userId: string,
+  jobId: string,
+): Promise<string | null> {
+  const rows = await db
+    .select({ raw: jobSources.rawPayload })
+    .from(jobSources)
+    .where(and(eq(jobSources.userId, userId), eq(jobSources.jobId, jobId)))
+    .orderBy(desc(jobSources.fetchedAt));
+  for (const r of rows) {
+    const n = (r.raw as { note?: string } | null)?.note;
+    if (n) return n;
+  }
+  return null;
 }

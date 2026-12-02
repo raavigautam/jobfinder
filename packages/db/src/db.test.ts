@@ -22,6 +22,7 @@ const BRD_TABLES = [
   "agent_runs",
   "digests",
   "settings",
+  "job_files",
 ];
 
 let db: Db;

@@ -95,7 +95,7 @@ The author noted that clearer goals and market knowledge also drove the result, 
 ### Out of scope (v1)
 
 - Auto-submitting applications or sending messages for you
-- Scraping LinkedIn, Indeed or Glassdoor pages directly (terms of service; blocked)
+- Scraping Indeed or Glassdoor pages directly (terms of service; blocked). *LinkedIn removed from this list on 2026-12-02 by user decision: the app reads LinkedIn's public job page for a job you share.*
 - Multi-user accounts, billing, public sign-up
 - Native mobile apps
 
@@ -154,7 +154,7 @@ JobPilot has seven agents plus a profile store; each agent is a focused Claude c
 The profile is the "Claude Project" from the post: one structured, versioned document every agent reads.
 
 - **Sections:** summary; work history by role with outcomes and metrics; skills (tool, domain, leadership); 10–20 STAR stories tagged by competency; target role tracks with level and pay floor; location rules; must-haves; deal-breakers ("what I don't want"); companies to prioritise or avoid; visa/relocation constraints if any; writing-voice notes.
-- **Builder flow (P0):** upload CV (PDF/DOCX) and/or a LinkedIn profile PDF export and/or up to 10 screenshots of your own LinkedIn profile (added 2026-12-01; a LinkedIn URL is never fetched) → agent drafts the profile → asks 10–15 follow-up questions to fill gaps (metrics, STAR details, deal-breakers) → you approve each section.
+- **Builder flow (P0):** upload CV (PDF/DOCX) and/or a LinkedIn profile PDF export and/or up to 10 screenshots of your own LinkedIn profile (added 2026-12-01) → agent drafts the profile → asks 10–15 follow-up questions to fill gaps (metrics, STAR details, deal-breakers) → you approve each section.
 - **Storage:** markdown body + JSON fields; every save creates a new version; each evaluation records the profile version it used. Builder output is saved as a `draft` version; approving every section makes it `approved`, and the latest approved version is the active profile. Every citable item has a stable ID (`role_01`, `role_01_o1`, `skill_01`, `star_01`, `must_01`, `deal_01`). The original CV file is stored in Postgres (`cv_versions.file_data`).
 - **Base CV(s):** store one master CV and optional per-track variants (AI PM, Growth, Launch/TPM).
 
@@ -165,9 +165,9 @@ Discovery runs daily at about 6:00 am PT and finds postings from four sources, t
 | Source | How it works | Notes |
 | --- | --- | --- |
 | Company ATS feeds (P0) | Watchlist of companies with their ATS and board slug. Greenhouse: `GET boards-api.greenhouse.io/v1/boards/{token}/jobs?content=true`. Lever: `GET api.lever.co/v0/postings/{slug}?mode=json`. Ashby: `GET api.ashbyhq.com/posting-api/job-board/{name}?includeCompensation=true` | Public, keyless, read-only JSON; best freshness. Workday and Google Careers have no public feed → cover with search queries |
-| Manual add (P0) | Paste a URL or JD text, or Share from phone via PWA share target | Fetch page server-side; fall back to pasted text if blocked |
+| Manual add (P0) | Paste a URL or JD text, share a link or screenshots from the phone (PWA share target), or upload screenshots | Fetch page server-side (LinkedIn: public job page; if blocked, the same role on the company's ATS); fall back to screenshots or pasted text |
 | Gmail job alerts (P1) | Gmail API, read-only scope, label filter (e.g. `JobAlerts`) for LinkedIn/Indeed/Google alert emails; extract role links and titles | You set up the alerts in those sites; JobPilot never logs into them |
-| Web search queries (P1 → moved to M1) | Query Builder generates operator queries; Claude's web search tool runs them daily for the last 24–72 hours | Decided: Claude's web search tool (`web_search_20260209`) with `allowed_domains` limited to ATS and careers sites; LinkedIn, Indeed and Glassdoor are never included |
+| Web search queries (P1 → moved to M1) | Query Builder generates operator queries; Claude's web search tool runs them daily for the last 24–72 hours | Decided: Claude's web search tool (`web_search_20260209`) with `allowed_domains` limited to ATS and careers sites; Indeed and Glassdoor are never included |
 
 **Unlimited company coverage.** The watchlist has no size limit. A **Company Finder** step grows it automatically: any company seen in a Gmail alert, a search result or a manual add is checked for a Greenhouse, Lever or Ashby board and added if found. Seed it with 100+ companies across the three tracks (AI labs, big tech, AI hardware, e-commerce and marketplace companies), and review new additions weekly.
 
@@ -305,6 +305,7 @@ Service settings are kept as code in `.railway/railway.ts` (Railway Infrastructu
 | `reminders` | id, application\_id, kind, due\_at, done |
 | `agent_runs` | id, agent, input\_ref, model, prompt\_version, tokens\_in, tokens\_out, cost\_usd, latency\_ms, status, error |
 | `digests` | id, date, html, sent\_at |
+| `job_files` | id, job\_id, mime\_type, file\_data — screenshots of a posting (added 2026-12-02) |
 | `settings` | user\_id (PK), json: models per agent, rubric weights, thresholds, gates, daily cost cap, prices, search config — added 2026-12-01 |
 
 Every table also carries `user_id`, so adding more users later needs no migration of existing data. All tables also have `created_at`; mutable ones have `updated_at`.
@@ -417,7 +418,7 @@ The app must be private to you, affordable at any volume (target under $100/mont
 ### Guardrails (non-negotiable)
 
 - JobPilot never submits an application, sends an email or LinkedIn message, or accepts anything on your behalf.
-- No scraping of LinkedIn, Indeed or Glassdoor pages; use their alert emails instead.
+- No scraping of Indeed or Glassdoor pages; use their alert emails instead. (LinkedIn restriction removed 2026-12-02 by user decision; see DECISIONS.)
 - Respect source rate limits: one fetch per board per day, a descriptive User-Agent, back-off on errors.
 - Agents may not invent experience, metrics or titles; unsupported claims are flagged in the UI.
 - A daily LLM spend cap (default $10, adjustable) pauses the queue and alerts you in the digest; queued roles are evaluated the next run, never dropped.

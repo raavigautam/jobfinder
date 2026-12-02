@@ -1,6 +1,8 @@
 import {
   EmptyShareError,
+  ImageError,
   tokenMatches,
+  validateScreenshots,
   type SharePayload,
   type SaveShareResult,
 } from "@jobpilot/core";
@@ -25,7 +27,20 @@ export async function readSharePayload(req: Request): Promise<SharePayload> {
   }
   if (type.includes("multipart/form-data") || type.includes("application/x-www-form-urlencoded")) {
     const form = await req.formData();
+    const files = await Promise.all(
+      form
+        .getAll("images")
+        .filter(
+          (f): f is File => typeof f === "object" && f !== null && "arrayBuffer" in f && f.size > 0,
+        )
+        .map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+    );
+    const images = validateScreenshots(files).map((i) => ({
+      bytes: i.bytes,
+      mimeType: i.mimeType,
+    }));
     return {
+      images,
       title: str(form.get("title")),
       text: str(form.get("text")),
       url: str(form.get("url")),
@@ -62,7 +77,7 @@ export async function handleShareTarget(req: Request, deps: ShareDeps): Promise<
   try {
     result = await deps.save(await readSharePayload(req));
   } catch (err) {
-    if (err instanceof EmptyShareError) {
+    if (err instanceof EmptyShareError || err instanceof ImageError) {
       return Response.json({ ok: false, error: err.message }, { status: 400 });
     }
     throw err;

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
-import { ensureUser, jobSources, jobs, type Db } from "@jobpilot/db";
+import { ensureUser, jobFiles, jobSources, jobs, type Db } from "@jobpilot/db";
 import { createTestDb } from "@jobpilot/db/testing";
 import { EmptyShareError, saveSharedJob } from "./share";
 
@@ -60,6 +60,27 @@ describe("saveSharedJob", () => {
     const [job] = await db.select().from(jobs).where(eq(jobs.id, res.jobId));
     expect(job?.jdText).toBeNull();
     expect(job?.canonicalUrl).toBe("https://jobs.lever.co/acme/xyz");
+  });
+
+  it("keeps a short share caption next to a link out of the job description", async () => {
+    const res = await saveSharedJob(db, userId, {
+      url: "https://www.linkedin.com/jobs/view/4099",
+      text: "Check out this job at Acme AI: Senior PM https://www.linkedin.com/jobs/view/4099",
+    });
+    const [job] = await db.select().from(jobs).where(eq(jobs.id, res.jobId));
+    expect(job?.jdText).toBeNull();
+    const [src] = await db.select().from(jobSources).where(eq(jobSources.jobId, res.jobId));
+    expect((src?.rawPayload as { text: string }).text).toContain("Check out this job at Acme AI");
+  });
+
+  it("saves a screenshots-only share and attaches the images", async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+    const res = await saveSharedJob(db, userId, {
+      images: [{ bytes: png, mimeType: "image/png" }],
+    });
+    const files = await db.select().from(jobFiles).where(eq(jobFiles.jobId, res.jobId));
+    expect(files).toHaveLength(1);
+    expect(files[0]?.mimeType).toBe("image/png");
   });
 
   it("rejects an empty share", async () => {

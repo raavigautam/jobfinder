@@ -32,10 +32,9 @@ describe("detectAts", () => {
 });
 
 describe("fetchJobPosting", () => {
-  it("never fetches LinkedIn, Indeed or Glassdoor", async () => {
+  it("never fetches Indeed or Glassdoor", async () => {
     const f = vi.fn();
     for (const u of [
-      "https://www.linkedin.com/jobs/view/123",
       "https://uk.indeed.com/viewjob?jk=1",
       "https://www.glassdoor.com/job-listing/x",
     ]) {

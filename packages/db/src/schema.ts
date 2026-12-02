@@ -394,3 +394,19 @@ export const settings = pgTable("settings", {
   json: jsonb("json").notNull().default({}),
   updatedAt: updatedAt(),
 });
+
+/** Screenshots of a job posting (shared or uploaded), read by the transcriber agent. */
+export const jobFiles = pgTable(
+  "job_files",
+  {
+    id: id(),
+    userId: userId(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    mimeType: text("mime_type").notNull(),
+    fileData: bytea("file_data").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("job_files_job_idx").on(t.jobId)],
+);

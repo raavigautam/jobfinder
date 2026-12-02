@@ -26,12 +26,14 @@ export const settingsSchema = z.object({
       parser: agentModel.default({ model: "claude-haiku-5-5", effort: "low" }),
       evaluator: agentModel.default({ model: "claude-sonnet-5-5", effort: "medium" }),
       search: agentModel.default({ model: "claude-sonnet-5-5", effort: "low" }),
+      transcriber: agentModel.default({ model: "claude-haiku-5-5", effort: "low" }),
     })
     .default({
       profileBuilder: { model: "claude-opus-5-5", effort: "high" },
       parser: { model: "claude-haiku-5-5", effort: "low" },
       evaluator: { model: "claude-sonnet-5-5", effort: "medium" },
       search: { model: "claude-sonnet-5-5", effort: "low" },
+      transcriber: { model: "claude-haiku-5-5", effort: "low" },
     }),
   /** BRD §5.3 rubric weights (percent). */
   weights: z
