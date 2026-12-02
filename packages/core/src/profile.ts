@@ -213,3 +213,18 @@ export const profileDraftSchema = z.object({
 
 export type ProfileQuestion = z.infer<typeof profileQuestionSchema>;
 export type ProfileDraft = z.infer<typeof profileDraftSchema>;
+
+/** id → short human label, so cards can show "star_03 · Assistant launch". */
+export function itemLabels(p: Profile): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const r of p.roles) {
+    m.set(r.id, `${r.title}, ${r.company}`);
+    for (const o of r.outcomes)
+      m.set(o.id, o.text.length > 70 ? `${o.text.slice(0, 67)}…` : o.text);
+  }
+  for (const s of p.skills) m.set(s.id, s.name);
+  for (const s of p.star_stories) m.set(s.id, s.title);
+  for (const x of p.must_haves) m.set(x.id, x.text);
+  for (const x of p.deal_breakers) m.set(x.id, x.text);
+  return m;
+}

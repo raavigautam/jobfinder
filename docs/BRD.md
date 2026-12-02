@@ -211,7 +211,7 @@ The evaluator is the core of the product and reproduces the post's skill output,
 
 **Red-flag checks:** generic agency or AI-generated listing; vague role with no team or product named; reposted or open > 60 days (possible ghost job); no pay range on a Washington-located posting; contradictory level vs requirements; fully automated screening with no human contact named.
 
-**Feedback loop:** each override (you mark an APPLY as "Not for me" or a SKIP as worth applying) stores your reason; the last 20 overrides are added to the evaluator prompt as calibration examples.
+**Feedback loop:** each override (you mark an APPLY as "Not for me" or a SKIP as worth applying) stores your reason; the last 20 overrides are added to the evaluator prompt as calibration examples. *As built (2026-12-02):* every role card has **Your verdict** (APPLY / MAYBE / SKIP + reason); all labels are stored, disagreements are the calibration examples, and all labelled roles form the eval set (Settings → Evaluator agreement). A deal-breaker gate only counts when it cites a real `deal_*` profile ID.
 
 ### 5.4 Tailoring agent
 

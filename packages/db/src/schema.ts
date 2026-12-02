@@ -205,6 +205,8 @@ export const jobs = pgTable(
     status: text("status").notNull().default("new"),
     /** Why the rule pre-filter dropped it, when status = filtered. */
     filterReason: text("filter_reason"),
+    /** Last pipeline error shown on the card (fetch blocked, parse failed …). */
+    error: text("error"),
     evaluatedAt: timestamp("evaluated_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

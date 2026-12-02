@@ -4,21 +4,29 @@ Claude Code updates this file at the end of every task.
 
 ## Current milestone
 
-M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a (settings + profile) built; M1b (evaluate) next.
+M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a and M1b built; M1c (discover) next.
 
 ## Status
 
-| Milestone                                       | Status            | Notes                                                                            |
-| ----------------------------------------------- | ----------------- | -------------------------------------------------------------------------------- |
-| M0 Skeleton + deploy                            | Done (2026-12-01) | Live on Railway; phone sign-in and install verified                              |
-| M1 Profile + Evaluator + manual add + discovery | In progress       | M1a built (settings, Profile Builder, versions); M1b evaluate, M1c discover next |
-| M2 Discovery + digest + tracker                 | Not started       |                                                                                  |
-| M3 Tailoring, outreach, prep                    | Not started       |                                                                                  |
-| M4 Gmail alerts, search queries, metrics        | Not started       |                                                                                  |
+| Milestone                                       | Status            | Notes                                                                  |
+| ----------------------------------------------- | ----------------- | ---------------------------------------------------------------------- |
+| M0 Skeleton + deploy                            | Done (2026-12-01) | Live on Railway; phone sign-in and install verified                    |
+| M1 Profile + Evaluator + manual add + discovery | In progress       | M1a profile done (v1 approved); M1b evaluator built; M1c discover next |
+| M2 Discovery + digest + tracker                 | Not started       |                                                                        |
+| M3 Tailoring, outreach, prep                    | Not started       |                                                                        |
+| M4 Gmail alerts, search queries, metrics        | Not started       |                                                                        |
 
 ## Log
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
+
+- 2026-12-02 — **M1b built: evaluator.**
+  - Parser (Haiku 5.5) and evaluator (Sonnet 5.5, profile as cached prefix) run as `job.evaluate`
+    in the worker, with server-side scoring and gates.
+  - Role card with Your verdict; the Jobs list and add form; share → evaluate.
+  - Settings & usage: spend and evaluator agreement. Edit profile. `pnpm eval`.
+  - Migration 0002 adds `jobs.error`. 102 tests.
+  - **Next:** label roles to reach 8/10 agreement, then M1c (pull jobs daily).
 
 - 2026-12-01 — **Fix: profile review lost typed answers.**
   - The first real draft (v1) built in about 3 minutes.

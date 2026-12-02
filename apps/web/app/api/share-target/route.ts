@@ -1,6 +1,7 @@
 import { saveSharedJob } from "@jobpilot/core";
 import { ensureUser, getDb } from "@jobpilot/db";
 import { auth, isAllowedSession } from "@/auth";
+import { enqueueEvaluate } from "@/lib/queue";
 import { handleShareTarget } from "@/lib/share-target";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,10 @@ export async function POST(req: Request) {
       if (!allowed) throw new Error("ALLOWED_EMAIL is not set");
       const db = getDb();
       const user = await ensureUser(db, allowed);
-      return saveSharedJob(db, user.id, payload);
+      const result = await saveSharedJob(db, user.id, payload);
+      // Evaluate it straight away (a no-op if it was already evaluated).
+      await enqueueEvaluate(user.id, result.jobId);
+      return result;
     },
   });
 }

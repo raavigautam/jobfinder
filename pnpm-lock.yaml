@@ -17,12 +17,18 @@ importers:
       '@jobpilot/db':
         specifier: workspace:*
         version: link:packages/db
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(pg@8.23.1)(postgres@3.4.10)
       pg-boss:
         specifier: ^12.40.0
         version: 12.40.0(@opentelemetry/api@1.10.0)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@eslint/js':
         specifier: ^9.39.0
@@ -112,6 +118,9 @@ importers:
       '@jobpilot/db':
         specifier: workspace:*
         version: link:../db
+      '@jobpilot/sources':
+        specifier: workspace:*
+        version: link:../sources
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(pg@8.23.1)(postgres@3.4.10)

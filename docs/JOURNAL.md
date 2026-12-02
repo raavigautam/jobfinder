@@ -210,18 +210,18 @@ or infrastructure change:
 
 ### 4.2 Planned evals (from the BRD)
 
-| Eval                     | BRD source            | Metric and threshold                                                                                     | How it will be measured                                                                        | Milestone |
-| ------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------- |
-| **Evaluator agreement**  | §9 M1, §9 acceptance  | ≥ 8/10 hand-picked JDs at M1; **≥ 16/20** labelled JDs for v1                                            | `evals/fixtures/*.json` (JD + my verdict); `pnpm eval` prints agreement and a confusion matrix | M1        |
-| Hard gates               | §5.3                  | 100% of gate cases forced to SKIP (deal-breaker, location, level, agency, age > 45 days)                 | Fixtures with one gate each; unit tests on server-side scoring                                 | M1        |
-| Score determinism        | §7                    | The server computes the score from `dimension_scores` and the weights; same input gives the same verdict | Unit tests in `packages/core` scoring                                                          | M1        |
-| Verdict latency          | §8, §9                | Paste or share → verdict **< 40 s** (p90)                                                                | `agent_runs.latency_ms` plus a timer on the client                                             | M1        |
-| Grounding (no invention) | §7, §9 M3, acceptance | Every claim cites a profile item ID; **0 unsupported** claims in a 5-role (M3) / 10-role (v1) spot check | Schema requires `evidence_ids`; validator flags any claim without an ID                        | M1–M3     |
-| Override rate            | §1 metrics, §5.3      | ≥ 80% of verdicts kept unchanged                                                                         | `overrides` ÷ `evaluations` on the metrics page                                                | M2–M4     |
-| Digest correctness       | §9 M2, acceptance     | Arrives by 07:15 PT, **no duplicate roles**, on 5 straight weekdays                                      | Unique `digests` per day; dedupe-hash tests; daily log check                                   | M2        |
-| Cron idempotency         | §8                    | Re-running a day creates no duplicates                                                                   | Run `discover` twice in a test; compare row counts                                             | M2        |
-| Cost                     | §8, acceptance        | < $100 per month; daily cap (default $10) pauses the queue                                               | `agent_runs.cost_usd` totals on the settings page                                              | M2–M4     |
-| Safety                   | §8, acceptance        | Nothing can send, submit or post for the user                                                            | Code review checklist; no send or submit integrations exist                                    | Always    |
+| Eval                     | BRD source            | Metric and threshold                                                                                     | How it will be measured                                                                                                                                                                                                                                | Milestone |
+| ------------------------ | --------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------- |
+| **Evaluator agreement**  | §9 M1, §9 acceptance  | ≥ 8/10 hand-picked JDs at M1; **≥ 16/20** labelled JDs for v1                                            | **Built (M1b):** your verdicts on role cards are the eval set; Settings → Evaluator agreement shows agreement, a confusion matrix and the disagreements; _Re-run evaluator on labelled roles_ re-scores them. `pnpm eval` adds `evals/fixtures/*.json` | M1        |
+| Hard gates               | §5.3                  | 100% of gate cases forced to SKIP (deal-breaker, location, level, agency, age > 45 days)                 | Fixtures with one gate each; unit tests on server-side scoring                                                                                                                                                                                         | M1        |
+| Score determinism        | §7                    | The server computes the score from `dimension_scores` and the weights; same input gives the same verdict | Unit tests in `packages/core` scoring                                                                                                                                                                                                                  | M1        |
+| Verdict latency          | §8, §9                | Paste or share → verdict **< 40 s** (p90)                                                                | `agent_runs.latency_ms` plus a timer on the client                                                                                                                                                                                                     | M1        |
+| Grounding (no invention) | §7, §9 M3, acceptance | Every claim cites a profile item ID; **0 unsupported** claims in a 5-role (M3) / 10-role (v1) spot check | Schema requires `evidence_ids`; validator flags any claim without an ID                                                                                                                                                                                | M1–M3     |
+| Override rate            | §1 metrics, §5.3      | ≥ 80% of verdicts kept unchanged                                                                         | `overrides` ÷ `evaluations` on the metrics page                                                                                                                                                                                                        | M2–M4     |
+| Digest correctness       | §9 M2, acceptance     | Arrives by 07:15 PT, **no duplicate roles**, on 5 straight weekdays                                      | Unique `digests` per day; dedupe-hash tests; daily log check                                                                                                                                                                                           | M2        |
+| Cron idempotency         | §8                    | Re-running a day creates no duplicates                                                                   | Run `discover` twice in a test; compare row counts                                                                                                                                                                                                     | M2        |
+| Cost                     | §8, acceptance        | < $100 per month; daily cap (default $10) pauses the queue                                               | `agent_runs.cost_usd` totals on the settings page                                                                                                                                                                                                      | M2–M4     |
+| Safety                   | §8, acceptance        | Nothing can send, submit or post for the user                                                            | Code review checklist; no send or submit integrations exist                                                                                                                                                                                            | Always    |
 
 The eval set will grow from real use: every JD I evaluate and every override I make can become a
 labelled fixture.
@@ -232,6 +232,53 @@ labelled fixture.
 
 Newest first. Each entry covers what we set out to do, what happened, how we adapted, and the
 takeaways.
+
+### 2026-12-02: M1b built: evaluator, role card, Edit profile, eval in the app
+
+**Goal:** paste or share a role and get an APPLY / MAYBE / SKIP card grounded in your profile.
+
+**Product rethinks before coding:**
+
+- **Edit profile.** An approved profile couldn't be changed: a gap you found in use. _Edit profile_
+  copies the active version into a new draft, with no model call and its open questions kept, so
+  you can correct sections, answer questions and approve v2.
+- **The eval set comes from your labels, not pasted JDs.** Pasting 10 job descriptions from a
+  phone is friction. Every card has **Your verdict**. Every label is stored, all labelled roles
+  form the eval set, and _Settings → Evaluator agreement_ shows agreement, a confusion matrix and
+  each disagreement with its reason. _Re-run evaluator on labelled roles_ is the in-app eval run.
+  `pnpm eval` stays for prompt work.
+
+**What we built:**
+
+- **`job.evaluate` worker job** (3 at a time, BRD §7):
+  1. Fetch the posting: Greenhouse, Lever and Ashby through their public APIs; other careers
+     pages reduced to text; LinkedIn, Indeed and Glassdoor never fetched.
+  2. Parse with Haiku 5.5 into `ParsedJob`.
+  3. Evaluate with Sonnet 5.5, with the profile as the cached prefix and the last 20
+     disagreements as calibration.
+  4. **Server-side scoring** with the BRD weights, thresholds and gates.
+- **Grounding:** every cited ID is checked against the profile version used. Unknown IDs are
+  shown as _unsupported_, and a deal-breaker only counts if it cites a real `deal_*` ID, so the
+  filter never hides a good role on an ungrounded claim.
+- **Role card:**
+  - verdict and score, the one-line why and confidence, and the CV variant to lead with;
+  - gates, the score breakdown, requirements (strong / partial / missing, with evidence chips
+    such as `star_03 · Assistant launch`), gaps, pros and cons, and red flags;
+  - your verdict, the posting text, provenance (model, prompt version, profile version) and
+    Re-evaluate.
+- **Jobs list:** sorted APPLY → MAYBE → SKIP, with _Paste text_ on roles that need your input,
+  and an add form taking a URL or pasted text. Shared roles now open their card and are
+  evaluated straight away.
+- **Settings & usage:** spend today and this month against the cap, broken down by agent with
+  average latency; evaluator agreement; read-only settings.
+
+**Tested:**
+
+- 102 tests. Scoring covers thresholds, gates, ungrounded deal-breakers, posting age and
+  unsupported IDs. The pipeline test covers the Greenhouse fetch, the cached prefix,
+  calibration, the LinkedIn guard and retries.
+- A browser pass at 375 px: list, card, labelling, agreement, Edit profile, and add → queue →
+  worker error shown on the card.
 
 ### 2026-12-01: first real draft, and typed answers lost on the review form
 
@@ -454,6 +501,8 @@ Short takeaways, each linked to the journal entry it came from.
 18. **In-process Postgres (PGlite) makes migration tests free in CI.** _(11-30)_
 19. **Fakes can't catch provider limits.** Unit tests with a fake client passed, but the real API rejected the schema's size. Make the first real call early and cheap, and keep a fallback path. _(12-01, M1a)_
 20. **Never let a server round-trip be the only place a long form is checked.** On a phone, validate before submitting and autosave what's typed; a reload or a background kill must not cost the user their writing. _(12-01, M1a)_
+21. **Turn the user's natural actions into the eval set.** Labelling roles you're already triaging beats a separate "paste 10 JDs" chore, and the eval set keeps growing. _(12-02, M1b)_
+22. **Never lock user data behind approval.** Every approved artefact needs an edit path. _(12-02, M1b)_
 
 ---
 

@@ -7,5 +7,7 @@ export * from "./settings";
 export * from "./profile";
 export * from "./cv";
 export * from "./images";
+export * from "./evaluation";
+export * from "./jobs-store";
 export * from "./profile-store";
 export * from "./queue";
