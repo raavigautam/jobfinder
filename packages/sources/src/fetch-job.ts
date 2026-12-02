@@ -1,13 +1,17 @@
+import { htmlToText } from "./html";
+import { fetchLinkedInJob, linkedinJobId } from "./linkedin";
+
+export { htmlToText };
 /**
  * Fetch one job posting from a URL (BRD §5.2 manual add).
  *
  * Greenhouse, Lever and Ashby links go through their public JSON APIs
- * (exact JD, no HTML scraping). Any other careers page is fetched once and
- * reduced to text. LinkedIn, Indeed and Glassdoor are never fetched
- * (CLAUDE.md guardrail): the caller asks the user to paste the JD instead.
+ * (exact JD, no HTML scraping). LinkedIn links read LinkedIn's public job
+ * page (see ./linkedin). Any other careers page is fetched once and reduced to
+ * text. Indeed and Glassdoor are never fetched (CLAUDE.md guardrail).
  */
 export interface FetchedPosting {
-  source: "greenhouse" | "lever" | "ashby" | "web";
+  source: "greenhouse" | "lever" | "ashby" | "linkedin" | "web";
   title: string | null;
   company: string | null;
   location: string | null;
@@ -24,34 +28,13 @@ export class BlockedSourceError extends Error {
 }
 export class FetchJobError extends Error {}
 
-const BLOCKED = ["linkedin.com", "indeed.com", "glassdoor.com", "glassdoor.co.uk"];
+// LinkedIn is handled by ./linkedin (public page only; user decision 2026-12-02).
+const BLOCKED = ["indeed.com", "glassdoor.com", "glassdoor.co.uk"];
 const UA = "JobPilot/1.0 (personal job-search assistant; one request per posting)";
 
 export function isBlockedHost(host: string): boolean {
   const h = host.toLowerCase();
   return BLOCKED.some((b) => h === b || h.endsWith(`.${b}`));
-}
-
-/** Decodes the few HTML entities that appear in ATS content, then strips tags. */
-export function htmlToText(html: string): string {
-  const decoded = html
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&");
-  return decoded
-    .replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|li|h[1-6]|tr|section)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&[a-z]+;/gi, " ")
-    .replace(/[ \t]+/g, " ")
-    .replace(/ *\n */g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
 }
 
 type Fetch = typeof fetch;
@@ -97,6 +80,15 @@ export async function fetchJobPosting(rawUrl: string, f: Fetch = fetch): Promise
     throw new FetchJobError("That isn't a valid URL");
   }
   if (isBlockedHost(url.hostname)) throw new BlockedSourceError(url.hostname.replace(/^www\./, ""));
+
+  const liId = linkedinJobId(url.toString());
+  if (liId) {
+    const li = await fetchLinkedInJob(liId, f);
+    return { source: "linkedin", ...li };
+  }
+  if (/(^|\.)linkedin\.com$/i.test(url.hostname)) {
+    throw new FetchJobError("That LinkedIn link isn't a job posting");
+  }
 
   const ats = detectAts(url);
   if (ats?.kind === "greenhouse") {

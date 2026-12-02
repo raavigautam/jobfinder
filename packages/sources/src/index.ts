@@ -14,3 +14,11 @@ export {
   isBlockedHost,
   type FetchedPosting,
 } from "./fetch-job";
+export {
+  fetchLinkedInJob,
+  LinkedInBlockedError,
+  linkedinJobId,
+  parseLinkedInJobHtml,
+  parseLinkedInShareText,
+} from "./linkedin";
+export { findOnCompanyAts, slugCandidates, titleSimilarity } from "./resolve";

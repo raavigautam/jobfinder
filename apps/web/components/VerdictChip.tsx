@@ -28,6 +28,10 @@ export function statusLabel(status: string): string {
       return "Queued";
     case "fetching":
       return "Reading the posting…";
+    case "reading":
+      return "Reading your screenshots…";
+    case "resolving":
+      return "Finding it on the company's careers site…";
     case "parsing":
       return "Extracting requirements…";
     case "evaluating":
@@ -39,4 +43,11 @@ export function statusLabel(status: string): string {
   }
 }
 
-export const PENDING = new Set(["new", "fetching", "parsing", "evaluating"]);
+export const PENDING = new Set([
+  "new",
+  "fetching",
+  "reading",
+  "resolving",
+  "parsing",
+  "evaluating",
+]);

@@ -3,6 +3,7 @@ import {
   approveVersion,
   getJob,
   latestEvaluation,
+  latestSourceNote,
   PROFILE_SECTIONS,
   recordVerdict,
   saveDraftVersion,
@@ -116,11 +117,79 @@ describe("job.evaluate", () => {
       expect(evalReq?.messages[0]?.content).toContain("<job>");
     });
 
-    it("never fetches LinkedIn: asks for the pasted text instead", async () => {
+    const liPage = `<h2 class="top-card-layout__title">Senior PM, GenAI</h2>
+      <a class="topcard__org-name-link">Acme AI</a>
+      <div class="show-more-less-html__markup">${"<p>Lead our LLM assistant roadmap and team. </p>".repeat(10)}</div><button>`;
+    const replies = () =>
+      fakeClient([{ text: JSON.stringify(parsed) }, { text: JSON.stringify(evalOutput({}, 80)) }]);
+
+    it("reads a shared LinkedIn job from LinkedIn's public page", async () => {
       const { jobId } = await saveSharedJob(db, userId, {
-        url: "https://www.linkedin.com/jobs/view/4012345678",
+        url: "https://www.linkedin.com/jobs/view/4012345678/?trk=share",
+        text: "Check out this job at Acme AI: Senior PM, GenAI https://www.linkedin.com/jobs/view/4012345678/",
       });
-      const fetchImpl = vi.fn();
+      const job0 = await getJob(db, userId, jobId);
+      expect(job0?.jdText).toBeNull(); // the share caption is not a job description
+      const fetchImpl = vi.fn(async () => new Response(liPage));
+      const res = await handleJobEvaluate(
+        db,
+        { userId, jobId },
+        { client: replies().client, fetchImpl: fetchImpl as never, now },
+      );
+      expect(res.status).toBe("evaluated");
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect((fetchImpl.mock.calls[0] as unknown as [string])[0]).toContain(
+        "jobs-guest/jobs/api/jobPosting/4012345678",
+      );
+      expect(await latestSourceNote(db, userId, jobId)).toBe(
+        "Read from LinkedIn's public job page",
+      );
+    });
+
+    it("when LinkedIn refuses, finds the same role on the company's ATS from the share caption", async () => {
+      const { jobId } = await saveSharedJob(db, userId, {
+        url: "https://www.linkedin.com/jobs/view/4012345679/",
+        text: "Check out this job at Acme AI: Senior Product Manager, GenAI https://www.linkedin.com/jobs/view/4012345679/",
+      });
+      const fetchImpl = vi.fn(async (url: string) => {
+        if (url.includes("linkedin.com")) return new Response("", { status: 999 });
+        if (url === "https://boards-api.greenhouse.io/v1/boards/acmeai/jobs") {
+          return Response.json({
+            jobs: [
+              {
+                title: "Senior Product Manager, GenAI",
+                absolute_url: "https://job-boards.greenhouse.io/acmeai/jobs/77",
+              },
+            ],
+          });
+        }
+        if (url === "https://boards-api.greenhouse.io/v1/boards/acmeai/jobs/77") {
+          return Response.json({
+            title: "Senior Product Manager, GenAI",
+            content: "&lt;p&gt;" + "Own the LLM roadmap. ".repeat(20) + "&lt;/p&gt;",
+            absolute_url: "https://job-boards.greenhouse.io/acmeai/jobs/77",
+          });
+        }
+        return new Response("nope", { status: 404 });
+      });
+      const res = await handleJobEvaluate(
+        db,
+        { userId, jobId },
+        { client: replies().client, fetchImpl: fetchImpl as never, now },
+      );
+      expect(res.status).toBe("evaluated");
+      const job = await getJob(db, userId, jobId);
+      expect(job?.applyUrl).toBe("https://job-boards.greenhouse.io/acmeai/jobs/77");
+      expect(await latestSourceNote(db, userId, jobId)).toContain(
+        "found the same role on Acme AI's greenhouse board",
+      );
+    });
+
+    it("when LinkedIn refuses and the role isn't on an ATS, asks for screenshots (no model calls)", async () => {
+      const { jobId } = await saveSharedJob(db, userId, {
+        url: "https://www.linkedin.com/jobs/view/4012345680/",
+      });
+      const fetchImpl = vi.fn(async () => new Response("", { status: 429 }));
       const { client, requests } = fakeClient([]);
       const res = await handleJobEvaluate(
         db,
@@ -128,9 +197,35 @@ describe("job.evaluate", () => {
         { client, fetchImpl: fetchImpl as never },
       );
       expect(res.status).toBe("needs_input");
-      expect(fetchImpl).not.toHaveBeenCalled();
       expect(requests).toHaveLength(0);
-      expect((await getJob(db, userId, jobId))?.error).toContain("Paste the job description");
+      expect((await getJob(db, userId, jobId))?.error).toContain("Share 1–3 screenshots");
+    });
+
+    it("transcribes shared screenshots, then evaluates", async () => {
+      const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const { jobId } = await saveSharedJob(db, userId, {
+        images: [{ bytes: png, mimeType: "image/png" }],
+      });
+      const transcript = {
+        readable: true,
+        title: "Senior PM, GenAI",
+        company: "Acme AI",
+        location: "Seattle, WA",
+        text: "Senior PM, GenAI at Acme AI. " + "Lead the LLM assistant roadmap. ".repeat(12),
+        notes: null,
+      };
+      const { client, requests } = fakeClient([
+        { text: JSON.stringify(transcript) },
+        { text: JSON.stringify(parsed) },
+        { text: JSON.stringify(evalOutput({}, 78)) },
+      ]);
+      const res = await handleJobEvaluate(db, { userId, jobId }, { client, now });
+      expect(res.status).toBe("evaluated");
+      const first = requests[0] as { model: string; messages: { content: { type: string }[] }[] };
+      expect(first.model).toBe("claude-haiku-5-5");
+      expect(first.messages[0]?.content[0]?.type).toBe("image");
+      expect((await getJob(db, userId, jobId))?.jdText).toContain("Lead the LLM assistant roadmap");
+      expect(await latestSourceNote(db, userId, jobId)).toBe("Read from your 1 screenshot");
     });
 
     it("skips already-evaluated jobs unless forced, and sends your disagreements as calibration", async () => {

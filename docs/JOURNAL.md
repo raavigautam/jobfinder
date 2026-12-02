@@ -233,6 +233,41 @@ labelled fixture.
 Newest first. Each entry covers what we set out to do, what happened, how we adapted, and the
 takeaways.
 
+### 2026-12-02: LinkedIn without copy-paste
+
+**What happened:** you pointed out that LinkedIn is where most roles are, and that pasting every
+job doesn't scale. You chose to remove the LinkedIn guardrail from CLAUDE.md.
+
+**How we adapted (and what we didn't do):**
+
+- **Built:** for a job you share, the app reads LinkedIn's **public, logged-out** job page. That
+  is one request, with no login, no cookies, no search and no crawling.
+- **Deliberately not built:** signed-in scraping or a "LinkedIn MCP". Community LinkedIn MCPs
+  drive a browser signed in as you, and LinkedIn restricts accounts it catches doing that. This is
+  the account you're job hunting with, so that stays a separate decision. LinkedIn has no public
+  job-search API (its job APIs are for approved partners only).
+- **Fallback chain:**
+  1. LinkedIn's public page.
+  2. If LinkedIn refuses (likely from server IPs), the same role on the company's Greenhouse,
+     Lever or Ashby board. The company and title come from LinkedIn's share caption ("Check out
+     this job at Acme: Senior PM"), the board name is guessed from the company and the title is
+     fuzzy-matched. The apply link then goes to the company directly.
+  3. Ask for screenshots.
+- **Screenshots:** share images straight to JobPilot, or upload them on the Jobs tab or the card.
+  A new **transcriber** agent (Haiku 5.5, vision) turns them into posting text, then parse and
+  evaluate run as usual.
+- Share captions next to a link are no longer mistaken for the job description.
+- The card shows where its text came from, e.g. "Read from LinkedIn's public job page".
+
+**Tested:**
+
+- 115 tests: link parsing, caption parsing, the public-page parser, refusals, the board match,
+  each fallback branch and transcription.
+- A browser pass in which the sandbox blocks linkedin.com, so the refusal path ran for real: the
+  title came from the caption, the board lookup came up empty, and the card asked for
+  screenshots with an upload field.
+- **Not tested from here:** whether LinkedIn serves Railway's IP. Your first share will tell us.
+
 ### 2026-12-02: M1b built: evaluator, role card, Edit profile, eval in the app
 
 **Goal:** paste or share a role and get an APPLY / MAYBE / SKIP card grounded in your profile.
@@ -503,6 +538,8 @@ Short takeaways, each linked to the journal entry it came from.
 20. **Never let a server round-trip be the only place a long form is checked.** On a phone, validate before submitting and autosave what's typed; a reload or a background kill must not cost the user their writing. _(12-01, M1a)_
 21. **Turn the user's natural actions into the eval set.** Labelling roles you're already triaging beats a separate "paste 10 JDs" chore, and the eval set keeps growing. _(12-02, M1b)_
 22. **Never lock user data behind approval.** Every approved artefact needs an edit path. _(12-02, M1b)_
+23. **Where a role is discovered isn't where it lives.** Most LinkedIn postings mirror the company's own ATS; resolving to the source gets the full JD and a better apply link. _(12-02)_
+24. **When the user overrides a guardrail, implement the narrowest version that meets the need** and surface the remaining risk (here: never use their logged-in account without asking). _(12-02)_
 
 ---
 

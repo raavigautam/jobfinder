@@ -39,7 +39,7 @@ export default async function JobsPage({
 
         <section className="card">
           <h2>Add a role</h2>
-          <form action="/api/jobs" method="post" className="stack">
+          <form action="/api/jobs" method="post" encType="multipart/form-data" className="stack">
             <label className="field">
               <span>Job link</span>
               <input type="url" name="url" inputMode="url" placeholder="https://jobs.lever.co/…" />
@@ -48,12 +48,20 @@ export default async function JobsPage({
               <summary className="small">…or paste the job description</summary>
               <textarea name="text" rows={6} placeholder="Paste the full posting" />
             </details>
+            <details>
+              <summary className="small">…or add screenshots of the posting</summary>
+              <input type="file" name="images" accept="image/png,image/jpeg,image/webp" multiple />
+              <p className="muted small">
+                Up to 10. Scroll through the job and screenshot each part.
+              </p>
+            </details>
             <button type="submit" className="btn btn-primary btn-block">
               Evaluate
             </button>
             <p className="muted small">
-              Greenhouse, Lever and Ashby links are read directly. For LinkedIn, Indeed or Glassdoor
-              roles, paste the description; JobPilot never opens those sites.
+              LinkedIn, Greenhouse, Lever, Ashby and most careers pages are read from the link. If
+              LinkedIn won’t load, JobPilot looks for the same role on the company’s careers site,
+              then asks for screenshots. Tip: in the LinkedIn app, Share → JobPilot.
             </p>
           </form>
         </section>

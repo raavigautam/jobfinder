@@ -2,6 +2,9 @@ import {
   calibrationExamples,
   getActiveProfile,
   getJob,
+  jobScreenshots,
+  noteJobSource,
+  shareCaption,
   jobEvaluateJobSchema,
   latestEvaluation,
   loadSettings,
@@ -16,7 +19,15 @@ import {
   type ProfileVersionRow,
 } from "@jobpilot/core";
 import type { Db } from "@jobpilot/db";
-import { BlockedSourceError, fetchJobPosting, FetchJobError } from "@jobpilot/sources";
+import {
+  BlockedSourceError,
+  fetchJobPosting,
+  FetchJobError,
+  findOnCompanyAts,
+  LinkedInBlockedError,
+  parseLinkedInShareText,
+} from "@jobpilot/sources";
+import { transcribeScreenshots } from "../transcriber/run";
 import { CostCapError, type ModelClient } from "../src/runtime";
 import { parseJob } from "../parser/run";
 import { evaluateJob, PROMPT_VERSION } from "./run";
@@ -62,7 +73,9 @@ export async function handleJobEvaluate(
   const ref = `job:${jobId}`;
 
   try {
-    // 1. Fetch the posting when we only have a URL.
+    // 1. Get the posting text: screenshots → the link (LinkedIn's public page,
+    //    an ATS API or a careers page) → for LinkedIn, the same role on the
+    //    company's ATS board → otherwise ask for screenshots or text.
     let jdText = job.jdText;
     let hints = {
       title: job.title,
@@ -70,33 +83,109 @@ export async function handleJobEvaluate(
       location: job.location,
       url: job.applyUrl,
     };
+    const save = async (
+      p: {
+        text: string;
+        title?: string | null;
+        company?: string | null;
+        location?: string | null;
+        applyUrl?: string | null;
+        postedAt?: string | null;
+      },
+      note: string,
+    ) => {
+      jdText = p.text;
+      hints = {
+        title: hints.title ?? p.title ?? null,
+        company: hints.company ?? p.company ?? null,
+        location: hints.location ?? p.location ?? null,
+        url: p.applyUrl ?? hints.url,
+      };
+      await updateJob(db, userId, jobId, {
+        jdText: p.text,
+        title: hints.title,
+        companyName: hints.company,
+        location: hints.location,
+        applyUrl: hints.url,
+        ...(p.postedAt ? { postedAt: new Date(p.postedAt) } : {}),
+      });
+      await noteJobSource(db, userId, jobId, "manual", note);
+    };
+
+    if (!jdText) {
+      const shots = await jobScreenshots(db, userId, jobId);
+      if (shots.length) {
+        await updateJob(db, userId, jobId, { status: "reading", error: null });
+        const t = (
+          await transcribeScreenshots({
+            db,
+            userId,
+            settings,
+            images: shots,
+            inputRef: ref,
+            client: deps.client,
+          })
+        ).output;
+        if (!t.readable || t.text.trim().length < 200) {
+          return needsInput(
+            `Couldn't read a job posting in those screenshots${t.notes ? ` (${t.notes})` : ""}. Try clearer or more screenshots, or paste the text.`,
+          );
+        }
+        await save(t, `Read from your ${shots.length} screenshot${shots.length > 1 ? "s" : ""}`);
+      }
+    }
+
     if (!jdText) {
       const url = job.applyUrl ?? job.canonicalUrl;
-      if (!url) return needsInput("No job text or URL to read. Paste the job description.");
+      if (!url)
+        return needsInput("No job text, link or screenshots to read. Paste the job description.");
       await updateJob(db, userId, jobId, { status: "fetching", error: null });
       try {
         const posting = await fetchJobPosting(url, deps.fetchImpl);
-        jdText = posting.text;
-        hints = {
-          title: job.title ?? posting.title,
-          company: job.companyName ?? posting.company,
-          location: job.location ?? posting.location,
-          url: posting.applyUrl,
-        };
-        await updateJob(db, userId, jobId, {
-          jdText,
-          title: hints.title,
-          companyName: hints.company,
-          location: hints.location,
-          applyUrl: posting.applyUrl,
-          postedAt: posting.postedAt ? new Date(posting.postedAt) : null,
-        });
+        await save(
+          posting,
+          posting.source === "linkedin"
+            ? "Read from LinkedIn's public job page"
+            : posting.source === "web"
+              ? `Read from ${new URL(posting.applyUrl).hostname}`
+              : `Read from the company's ${posting.source} board`,
+        );
       } catch (err) {
-        if (err instanceof BlockedSourceError || err instanceof FetchJobError)
+        if (err instanceof LinkedInBlockedError) {
+          // Find the same role on the company's own ATS, using the share caption.
+          const caption = parseLinkedInShareText(await shareCaption(db, userId, jobId));
+          const title = hints.title ?? caption.title;
+          const company = hints.company ?? caption.company;
+          if (title && company) {
+            await updateJob(db, userId, jobId, {
+              status: "resolving",
+              title,
+              companyName: company,
+            });
+            hints = { ...hints, title, company };
+            const hit = await findOnCompanyAts(title, company, deps.fetchImpl);
+            if (hit) {
+              const posting = await fetchJobPosting(hit.url, deps.fetchImpl);
+              await save(
+                posting,
+                `LinkedIn blocked the request; found the same role on ${company}'s ${posting.source} board`,
+              );
+            }
+          }
+          if (!jdText) {
+            return needsInput(
+              `LinkedIn didn't let JobPilot read this job (${err.message}). Share 1–3 screenshots of the job description, or paste it.`,
+            );
+          }
+        } else if (err instanceof BlockedSourceError || err instanceof FetchJobError) {
           return needsInput(err.message);
-        throw err;
+        } else {
+          throw err;
+        }
       }
     }
+    if (!jdText) return needsInput("No job text to evaluate. Paste the job description.");
+    const postingText: string = jdText;
 
     // 2. Parse (cached on the job; re-parsed on force).
     let parsed: ParsedJob | null = null;
@@ -105,7 +194,15 @@ export async function handleJobEvaluate(
     if (!parsed) {
       await updateJob(db, userId, jobId, { status: "parsing", error: null });
       parsed = (
-        await parseJob({ db, userId, settings, jdText, hints, inputRef: ref, client: deps.client })
+        await parseJob({
+          db,
+          userId,
+          settings,
+          jdText: postingText,
+          hints,
+          inputRef: ref,
+          client: deps.client,
+        })
       ).output;
       // Prefer the ATS's own date when the posting text has none.
       if (!parsed.posted_at && job.postedAt)
@@ -128,7 +225,7 @@ export async function handleJobEvaluate(
       profileMarkdown: renderedProfile(profile),
       profileVersion: profile.version,
       parsed,
-      jdText,
+      jdText: postingText,
       calibration,
       inputRef: ref,
       client: deps.client,

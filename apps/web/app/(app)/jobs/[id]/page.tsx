@@ -7,6 +7,7 @@ import {
   getJob,
   itemLabels,
   latestEvaluation,
+  latestSourceNote,
   yourVerdictFor,
 } from "@jobpilot/core";
 import { getDb } from "@jobpilot/db";
@@ -58,10 +59,11 @@ export default async function RolePage({
   const userId = await currentUserId();
   const job = await getJob(db, userId, id);
   if (!job) notFound();
-  const [evaluation, mine, profile] = await Promise.all([
+  const [evaluation, mine, profile, sourceNote] = await Promise.all([
     latestEvaluation(db, userId, id),
     yourVerdictFor(db, userId, id),
     getActiveProfile(db, userId),
+    latestSourceNote(db, userId, id),
   ]);
   const labels = profile ? itemLabels(profile.data.profile) : new Map<string, string>();
   const pending = PENDING.has(job.status);
@@ -103,6 +105,7 @@ export default async function RolePage({
               CV
             </p>
           ) : null}
+          {sourceNote ? <p className="muted small">{sourceNote}</p> : null}
           {job.applyUrl ? (
             <a className="btn btn-block" href={job.applyUrl} target="_blank" rel="noreferrer">
               Open the posting ↗
@@ -121,12 +124,22 @@ export default async function RolePage({
           <section className="card error-card" role="alert">
             <h2>Needs attention</h2>
             <p className="small">{job.error}</p>
-            <form action={`/api/jobs/${job.id}/reevaluate`} method="post" className="stack">
-              <textarea
-                name="text"
-                rows={5}
-                placeholder="Paste the job description here, then Evaluate"
-              />
+            <form
+              action={`/api/jobs/${job.id}/reevaluate`}
+              method="post"
+              encType="multipart/form-data"
+              className="stack"
+            >
+              <label className="field">
+                <span>Screenshots of the posting</span>
+                <input
+                  type="file"
+                  name="images"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                />
+              </label>
+              <textarea name="text" rows={5} placeholder="…or paste the job description here" />
               <button type="submit" className="btn btn-primary btn-block">
                 Evaluate
               </button>

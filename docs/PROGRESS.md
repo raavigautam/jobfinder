@@ -20,6 +20,14 @@ M1 — Profile + Evaluator + manual add + discovery (see docs/BRD.md §9). M1a a
 
 <!-- Newest first: YYYY-MM-DD — what changed — what's next -->
 
+- 2026-12-02 — **LinkedIn without copy-paste.**
+  - LinkedIn guardrail removed by user decision. Shared LinkedIn jobs are read from LinkedIn's
+    public page; if blocked, from the same role on the company's ATS; then screenshots.
+  - Job screenshots can be shared or uploaded, and the new transcriber agent reads them.
+  - Migration 0003 adds `job_files`. 115 tests.
+  - **Next:** share a LinkedIn job from your phone to see whether LinkedIn serves Railway; then
+    M1c.
+
 - 2026-12-02 — **M1b built: evaluator.**
   - Parser (Haiku 5.5) and evaluator (Sonnet 5.5, profile as cached prefix) run as `job.evaluate`
     in the worker, with server-side scoring and gates.
